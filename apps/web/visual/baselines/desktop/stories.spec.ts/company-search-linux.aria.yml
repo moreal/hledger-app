@@ -1,0 +1,21 @@
+- main:
+    - text: COMPANY IDENTITIES
+    - heading "장부 속 기업을 한눈에" [level=1]
+    - paragraph: 한국과 미국 기업의 공개 로고. 카드 안의 작은 아이콘은 앱에서 사용하는 AssetIcon입니다.
+    - paragraph: API 키 없이 공개 이미지를 불러옵니다. 네트워크 또는 출처 상태에 따라 문자로 대체될 수 있습니다.
+    - text: 회사명 또는 종목 코드
+    - searchbox "회사명 또는 종목 코드": apple
+    - text: 거래소
+    - combobox "거래소":
+        - option "전체 거래소"
+        - option "KOSPI"
+        - option "NASDAQ" [selected]
+    - paragraph: 1개 기업
+    - article:
+        - text: Ap
+        - strong: Apple Inc.
+        - text: NASDAQ · AAPL
+        - status: 이미지 로드 실패 · 문자 대체 표시
+        - link "이미지 출처 ↗":
+            - /url: https://commons.wikimedia.org/wiki/File:Apple_logo_black.svg
+        - text: Commons PD-US-no notice (United States); copyright may differ elsewhere; trademark rights may still apply.

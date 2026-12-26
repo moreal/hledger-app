@@ -1,0 +1,54 @@
+- heading "통화 아이콘" [level=1]
+- paragraph: 공통 네이비 팔레트 · 기호와 ISO 코드를 함께 표시합니다.
+- text: 통화 검색
+- searchbox "통화 검색": dollar
+- text: 크기
+- combobox "크기":
+    - option /Small · \d+/ [selected]
+    - option /Medium · \d+/
+    - option /Large · \d+/
+- status: /\d+ \/ \d+/
+- strong: AUD
+- text: Australian Dollar
+- strong: BBD
+- text: Barbados Dollar
+- strong: BMD
+- text: Bermudian Dollar
+- strong: BND
+- text: Brunei Dollar
+- strong: BSD
+- text: Bahamian Dollar
+- strong: BZD
+- text: Belize Dollar
+- strong: CAD
+- text: Canadian Dollar
+- strong: FJD
+- text: Fiji Dollar
+- strong: GYD
+- text: Guyana Dollar
+- strong: HKD
+- text: Hong Kong Dollar
+- strong: JMD
+- text: Jamaican Dollar
+- strong: KYD
+- text: Cayman Islands Dollar
+- strong: LRD
+- text: Liberian Dollar
+- strong: NAD
+- text: Namibia Dollar
+- strong: NZD
+- text: New Zealand Dollar
+- strong: SBD
+- text: Solomon Islands Dollar
+- strong: SGD
+- text: Singapore Dollar
+- strong: SRD
+- text: Surinam Dollar
+- strong: TTD
+- text: Trinidad and Tobago Dollar
+- strong: TWD
+- text: New Taiwan Dollar
+- strong: USD
+- text: US Dollar
+- strong: XCD
+- text: East Caribbean Dollar

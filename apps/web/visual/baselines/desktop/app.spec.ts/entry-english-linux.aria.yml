@@ -1,0 +1,78 @@
+- link "Skip to content":
+    - /url: '#main'
+- banner:
+    - link "hledger personal ledger":
+        - /url: /
+        - heading "hledger Personal ledger" [level=1]
+    - navigation "Tools":
+        - link "Design gallery":
+            - /url: /gallery/
+        - button "Settings"
+- main:
+    - region "Ledger":
+        - tablist "Ledger view":
+            - tab "Accounts"
+            - tab "Transactions"
+            - tab "New transaction" [selected]
+            - tab "Prices"
+        - tabpanel "New transaction":
+            - text: /\d+-\d+-\d+ · Personal ledger/
+            - heading "New transaction" [level=3]
+            - paragraph: Record a transaction by entering the accounts involved and the amounts transferred.
+            - button "Refresh"
+            - group:
+                - text: Date
+                - textbox "Date": /\d+-\d+-\d+/
+                - text: Description
+                - textbox "Description":
+                    - /placeholder: What was this transaction for?
+                    - text: 보관할 초안
+                - text: Reference number (optional)
+                - textbox "Reference number (optional)"
+                - text: An optional reference number to help find the transaction, such as a receipt or order number. External service reference (optional)
+                - textbox "External service reference (optional)"
+                - text: A separate identifier used to connect with other services. You can leave it blank for manually entered transactions. Transaction type
+                - combobox "Transaction type":
+                    - option "General transaction" [selected]
+                    - option "Stock trade"
+                - heading "Postings" [level=4]
+                - text: 2 postings
+                - paragraph: Enter one account and amount per posting. Use negative amounts for money leaving an account and positive amounts for money entering it. Amounts must balance to zero for each asset after applying prices.
+                - paragraph: /Search common currencies such as KRW and USD, or enter an asset such as BTC, AAPL, or \d+ manually\. Securities selected from search are saved using their security IDs\. Manually entered values are saved as entered\./
+                - region "Posting 1":
+                    - strong: Posting 1
+                    - button "Remove posting 1" [disabled]
+                    - text: Account
+                    - combobox "Account"
+                    - text: Amount / quantity
+                    - textbox "Amount / quantity":
+                        - /placeholder: e.g. -6500.00
+                    - text: Asset
+                    - combobox "Asset": KRW
+                    - text: KRW · South Korean Won
+                    - button "Search securities and currencies"
+                    - text: Posting note (optional)
+                    - textbox "Posting note (optional)"
+                - region "Posting 2":
+                    - strong: Posting 2
+                    - button "Remove posting 2" [disabled]
+                    - text: Account
+                    - combobox "Account"
+                    - text: Amount / quantity
+                    - textbox "Amount / quantity":
+                        - /placeholder: e.g. -6500.00
+                    - text: Asset
+                    - combobox "Asset": KRW
+                    - text: KRW · South Korean Won
+                    - button "Search securities and currencies"
+                    - text: Posting note (optional)
+                    - textbox "Posting note (optional)"
+                - button "Add posting"
+                - status: Check the sum of the entered amounts.
+                - heading "Tags" [level=4]
+                - button "Add tag"
+            - paragraph: This writes to the connected ledger. Save with ⌘ / Ctrl + Enter
+            - button "Save transaction"
+    - text: hledger · A calm place for your records
+    - link "Design gallery":
+        - /url: /gallery/

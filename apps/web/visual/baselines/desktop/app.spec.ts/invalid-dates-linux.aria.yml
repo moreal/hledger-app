@@ -1,0 +1,45 @@
+- link "본문으로 이동":
+    - /url: '#main'
+- banner:
+    - link "hledger 개인 원장":
+        - /url: /
+        - heading "hledger 개인 원장" [level=1]
+    - navigation "도구":
+        - link "디자인 갤러리":
+            - /url: /gallery/
+        - button "설정"
+- main:
+    - region "원장":
+        - tablist "원장 화면":
+            - tab "항목"
+            - tab "거래"
+            - tab "새 거래"
+            - tab "시세" [selected]
+        - tabpanel "시세":
+            - text: /\d+-\d+-\d+ · 개인 원장/
+            - heading "시세" [level=3]
+            - paragraph: 원장에 기록된 자산별 기준 시세입니다.
+            - button "새로 읽기"
+            - text: 시작일
+            - textbox "시작일": /\d+-\d+-\d+/
+            - text: 종료일
+            - textbox "종료일": /\d+-\d+-\d+/
+            - alert:
+                - strong: 시작일이 종료일보다 늦습니다
+                - paragraph: 날짜 범위를 수정해 주세요.
+            - text: 자산
+            - combobox "자산": USD
+            - text: USD · 미국 달러
+            - button "종목·통화 검색"
+            - text: 기준 자산
+            - combobox "기준 자산"
+            - text: 목록에서 선택하거나 직접 입력
+            - button "종목·통화 검색"
+            - button "필터 지우기"
+            - paragraph: /KRW·USD 등 기본 통화를 검색하거나 BTC·AAPL·\d+ 같은 자산을 직접 입력할 수 있습니다\. 1 자산의 시세를 기준 자산으로 표시합니다\./
+            - heading "기록된 시세가 없습니다" [level=4]
+            - paragraph: 기간이나 검색 조건을 바꾸어 다시 확인해 보세요.
+            - paragraph: 1단위당 시세입니다. 잔액을 자동 환산하거나 서로 다른 자산을 합산하지 않습니다.
+    - text: hledger · 내 기록을 차분하게
+    - link "디자인 갤러리":
+        - /url: /gallery/

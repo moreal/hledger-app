@@ -1,0 +1,10 @@
+- main:
+    - text: AUTOMATIC COMPANY IDENTITIES
+    - heading "자동으로 찾은 기업 로고" [level=1]
+    - paragraph: 한국·미국 종목 목록을 공개 Wikidata·Wikimedia Commons 정보와 대조한 실제 저장 결과입니다. 갤러리에는 일치한 기업만 표시합니다.
+    - button "미리보기 다시 읽기"
+    - status:
+        - heading "미리보기 생성 필요" [level=2]
+        - paragraph: 아직 자동 로고 미리보기가 없습니다.
+        - paragraph: 종목 목록 동기화 후 아래 명령으로 공개 로고를 갱신하고 이 페이지를 다시 읽어 주세요. API 키는 필요하지 않습니다.
+        - code: yarn logos:sync --preview apps/web/.storybook/public/automatic-logos.json

@@ -1,0 +1,67 @@
+- link "본문으로 이동":
+    - /url: '#main'
+- banner:
+    - link "hledger 개인 원장":
+        - /url: /
+        - heading "hledger 개인 원장" [level=1]
+    - navigation "도구":
+        - link "디자인 갤러리":
+            - /url: /gallery/
+        - button "설정"
+- main:
+    - region "원장":
+        - tablist "원장 화면":
+            - tab "항목"
+            - tab "거래" [selected]
+            - tab "새 거래"
+            - tab "시세"
+        - tabpanel "거래":
+            - text: /\d+-\d+-\d+ · 개인 원장/
+            - heading "거래 내역" [level=3]
+            - paragraph: 원장에 기록된 거래와 항목별 내역을 확인합니다.
+            - button "새로 읽기"
+            - text: 시작일
+            - textbox "시작일": /\d+-\d+-\d+/
+            - text: 종료일
+            - textbox "종료일": /\d+-\d+-\d+/
+            - text: 거래 검색
+            - searchbox "거래 검색"
+            - text: 항목
+            - combobox "항목":
+                - option "전체 항목" [selected]
+                - option "자산:예금:생활비 통장"
+                - option "자산:증권:해외 주식 계좌"
+                - option "비용:생활:식비"
+                - option "비용:배움:온라인 강의와 자료 구독"
+                - option "수입:급여"
+                - option "자본:기초잔액"
+            - text: 태그 키
+            - textbox "태그 키":
+                - /placeholder: '예: project'
+            - text: 태그 값
+            - textbox "태그 값":
+                - /placeholder: 정확한 값
+            - checkbox "하위 항목 거래 포함"
+            - text: 하위 항목 거래 포함
+            - button "필터 지우기"
+            - alert:
+                - strong: 원장이 변경되어 목록을 다시 읽어야 합니다
+                - paragraph: cursor expired (req-visual) 현재까지 읽은 결과는 아래에 남아 있습니다.
+            - button "처음부터 다시 읽기"
+            - button /\d+\.\d+ \d+ 동네 카페 비용:생활:식비 → 자산:예금:생활비 통장 대한민국 원 KRW \d+,\d+원 확인 대기/:
+                - text: ''
+                - strong: 동네 카페
+                - text: ''
+            - button /\d+\.\d+ \d+ Apple 매수 자산:증권:해외 주식 계좌 → 자산:증권:해외 주식 계좌 Apple Inc\. AAPL 2\.5주 확인 완료/:
+                - text: ''
+                - strong: Apple 매수
+                - text: ''
+            - button /\d+\.\d+ \d+ \d+월 급여 자산:예금:생활비 통장 → 수입:급여 대한민국 원 KRW \d+,\d+,\d+원 미표시/:
+                - text: ''
+                - strong: /\d+월 급여/
+                - text: ''
+            - button "더 불러오기" [disabled]
+            - paragraph: 목록 금액은 첫 번째 항목의 금액입니다. 거래를 선택하면 항목별 내역을 볼 수 있습니다.
+    - text: hledger · 내 기록을 차분하게
+    - link "디자인 갤러리":
+        - /url: /gallery/

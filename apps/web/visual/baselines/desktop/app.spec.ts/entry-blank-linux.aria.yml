@@ -1,0 +1,77 @@
+- link "본문으로 이동":
+    - /url: '#main'
+- banner:
+    - link "hledger 개인 원장":
+        - /url: /
+        - heading "hledger 개인 원장" [level=1]
+    - navigation "도구":
+        - link "디자인 갤러리":
+            - /url: /gallery/
+        - button "설정"
+- main:
+    - region "원장":
+        - tablist "원장 화면":
+            - tab "항목"
+            - tab "거래"
+            - tab "새 거래" [selected]
+            - tab "시세"
+        - tabpanel "새 거래":
+            - text: /\d+-\d+-\d+ · 개인 원장/
+            - heading "새 거래" [level=3]
+            - paragraph: 돈이 오간 항목과 금액을 적어 거래를 기록합니다.
+            - button "새로 읽기"
+            - group:
+                - text: 날짜
+                - textbox "날짜": /\d+-\d+-\d+/
+                - text: 내용
+                - textbox "내용":
+                    - /placeholder: 어떤 거래였나요?
+                - text: 참고 번호 (선택)
+                - textbox "참고 번호 (선택)"
+                - text: 영수증 번호나 주문 번호처럼 거래를 찾을 때 참고할 번호입니다. 없어도 됩니다. 외부 서비스 참조 (선택)
+                - textbox "외부 서비스 참조 (선택)"
+                - text: 다른 서비스와 연결할 때 사용하는 별도 식별자입니다. 직접 입력하는 거래에서는 비워 두어도 됩니다. 거래 종류
+                - combobox "거래 종류":
+                    - option "일반 거래" [selected]
+                    - option "주식 매매"
+                - heading "항목별 내역" [level=4]
+                - text: 2개
+                - paragraph: 돈이 오간 항목과 금액을 한 줄씩 입력하세요. 빠져나간 금액은 음수, 들어온 금액은 양수로 적습니다. 가격을 반영한 자산별 합계가 0이 되어야 합니다.
+                - paragraph: /KRW·USD 등 기본 통화를 검색하거나 BTC·AAPL·\d+ 같은 자산을 직접 입력할 수 있습니다\. 검색에서 선택한 종목은 종목 ID로 저장하며, 직접 입력한 값은 그대로 저장합니다\./
+                - region "내역 1":
+                    - strong: 내역 1
+                    - button "내역 1 삭제" [disabled]
+                    - text: 항목
+                    - combobox "항목"
+                    - text: 금액 / 수량
+                    - textbox "금액 / 수량":
+                        - /placeholder: '예: -6500.00'
+                    - text: 자산
+                    - combobox "자산": KRW
+                    - text: KRW · 대한민국 원
+                    - button "종목·통화 검색"
+                    - text: 내역 메모 (선택)
+                    - textbox "내역 메모 (선택)"
+                - region "내역 2":
+                    - strong: 내역 2
+                    - button "내역 2 삭제" [disabled]
+                    - text: 항목
+                    - combobox "항목"
+                    - text: 금액 / 수량
+                    - textbox "금액 / 수량":
+                        - /placeholder: '예: -6500.00'
+                    - text: 자산
+                    - combobox "자산": KRW
+                    - text: KRW · 대한민국 원
+                    - button "종목·통화 검색"
+                    - text: 내역 메모 (선택)
+                    - textbox "내역 메모 (선택)"
+                - button "내역 추가"
+                - status: 입력한 금액의 합계를 확인해 주세요.
+                - heading "태그" [level=4]
+                - button "태그 추가"
+            - paragraph: 연결된 원장에 실제로 기록합니다. ⌘ / Ctrl + Enter로 저장
+            - button "거래 저장"
+    - text: hledger · 내 기록을 차분하게
+    - link "디자인 갤러리":
+        - /url: /gallery/

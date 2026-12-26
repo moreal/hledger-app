@@ -1,0 +1,320 @@
+- heading "통화 아이콘" [level=1]
+- paragraph: 공통 네이비 팔레트 · 기호와 ISO 코드를 함께 표시합니다.
+- text: 통화 검색
+- searchbox "통화 검색"
+- text: 크기
+- combobox "크기":
+    - option /Small · \d+/
+    - option /Medium · \d+/
+    - option /Large · \d+/ [selected]
+- status: /\d+ \/ \d+/
+- strong: AED
+- text: UAE Dirham
+- strong: AFN
+- text: Afghani
+- strong: ALL
+- text: Lek
+- strong: AMD
+- text: Armenian Dram
+- strong: AOA
+- text: Kwanza
+- strong: ARS
+- text: Argentine Peso
+- strong: AUD
+- text: Australian Dollar
+- strong: AWG
+- text: Aruban Florin
+- strong: AZN
+- text: Azerbaijan Manat
+- strong: BAM
+- text: Convertible Mark
+- strong: BBD
+- text: Barbados Dollar
+- strong: BDT
+- text: Taka
+- strong: BHD
+- text: Bahraini Dinar
+- strong: BIF
+- text: Burundi Franc
+- strong: BMD
+- text: Bermudian Dollar
+- strong: BND
+- text: Brunei Dollar
+- strong: BOB
+- text: Boliviano
+- strong: BRL
+- text: Brazilian Real
+- strong: BSD
+- text: Bahamian Dollar
+- strong: BTN
+- text: Ngultrum
+- strong: BWP
+- text: Pula
+- strong: BYN
+- text: Belarusian Ruble
+- strong: BZD
+- text: Belize Dollar
+- strong: CAD
+- text: Canadian Dollar
+- strong: CDF
+- text: Congolese Franc
+- strong: CHF
+- text: Swiss Franc
+- strong: CLP
+- text: Chilean Peso
+- strong: CNY
+- text: Yuan Renminbi
+- strong: COP
+- text: Colombian Peso
+- strong: CRC
+- text: Costa Rican Colon
+- strong: CUP
+- text: Cuban Peso
+- strong: CVE
+- text: Cabo Verde Escudo
+- strong: CZK
+- text: Czech Koruna
+- strong: DJF
+- text: Djibouti Franc
+- strong: DKK
+- text: Danish Krone
+- strong: DOP
+- text: Dominican Peso
+- strong: DZD
+- text: Algerian Dinar
+- strong: EGP
+- text: Egyptian Pound
+- strong: ERN
+- text: Nakfa
+- strong: ETB
+- text: Ethiopian Birr
+- strong: EUR
+- text: Euro
+- strong: FJD
+- text: Fiji Dollar
+- strong: FKP
+- text: Falkland Islands Pound
+- strong: GBP
+- text: Pound Sterling
+- strong: GEL
+- text: Lari
+- strong: GHS
+- text: Ghana Cedi
+- strong: GIP
+- text: Gibraltar Pound
+- strong: GMD
+- text: Dalasi
+- strong: GNF
+- text: Guinean Franc
+- strong: GTQ
+- text: Quetzal
+- strong: GYD
+- text: Guyana Dollar
+- strong: HKD
+- text: Hong Kong Dollar
+- strong: HNL
+- text: Lempira
+- strong: HTG
+- text: Gourde
+- strong: HUF
+- text: Forint
+- strong: IDR
+- text: Rupiah
+- strong: ILS
+- text: New Israeli Sheqel
+- strong: INR
+- text: Indian Rupee
+- strong: IQD
+- text: Iraqi Dinar
+- strong: IRR
+- text: Iranian Rial
+- strong: ISK
+- text: Iceland Krona
+- strong: JMD
+- text: Jamaican Dollar
+- strong: JOD
+- text: Jordanian Dinar
+- strong: JPY
+- text: Yen
+- strong: KES
+- text: Kenyan Shilling
+- strong: KGS
+- text: Som
+- strong: KHR
+- text: Riel
+- strong: KMF
+- text: Comorian Franc
+- strong: KPW
+- text: North Korean Won
+- strong: KRW
+- text: Won
+- strong: KWD
+- text: Kuwaiti Dinar
+- strong: KYD
+- text: Cayman Islands Dollar
+- strong: KZT
+- text: Tenge
+- strong: LAK
+- text: Lao Kip
+- strong: LBP
+- text: Lebanese Pound
+- strong: LKR
+- text: Sri Lanka Rupee
+- strong: LRD
+- text: Liberian Dollar
+- strong: LSL
+- text: Loti
+- strong: LYD
+- text: Libyan Dinar
+- strong: MAD
+- text: Moroccan Dirham
+- strong: MDL
+- text: Moldovan Leu
+- strong: MGA
+- text: Malagasy Ariary
+- strong: MKD
+- text: Denar
+- strong: MMK
+- text: Kyat
+- strong: MNT
+- text: Tugrik
+- strong: MOP
+- text: Pataca
+- strong: MRU
+- text: Ouguiya
+- strong: MUR
+- text: Mauritius Rupee
+- strong: MVR
+- text: Rufiyaa
+- strong: MWK
+- text: Malawi Kwacha
+- strong: MXN
+- text: Mexican Peso
+- strong: MYR
+- text: Malaysian Ringgit
+- strong: MZN
+- text: Mozambique Metical
+- strong: NAD
+- text: Namibia Dollar
+- strong: NGN
+- text: Naira
+- strong: NIO
+- text: Cordoba Oro
+- strong: NOK
+- text: Norwegian Krone
+- strong: NPR
+- text: Nepalese Rupee
+- strong: NZD
+- text: New Zealand Dollar
+- strong: OMR
+- text: Rial Omani
+- strong: PAB
+- text: Balboa
+- strong: PEN
+- text: Sol
+- strong: PGK
+- text: Kina
+- strong: PHP
+- text: Philippine Peso
+- strong: PKR
+- text: Pakistan Rupee
+- strong: PLN
+- text: Zloty
+- strong: PYG
+- text: Guarani
+- strong: QAR
+- text: Qatari Rial
+- strong: RON
+- text: Romanian Leu
+- strong: RSD
+- text: Serbian Dinar
+- strong: RUB
+- text: Russian Ruble
+- strong: RWF
+- text: Rwanda Franc
+- strong: SAR
+- text: Saudi Riyal
+- strong: SBD
+- text: Solomon Islands Dollar
+- strong: SCR
+- text: Seychelles Rupee
+- strong: SDG
+- text: Sudanese Pound
+- strong: SEK
+- text: Swedish Krona
+- strong: SGD
+- text: Singapore Dollar
+- strong: SHP
+- text: Saint Helena Pound
+- strong: SLE
+- text: Leone
+- strong: SOS
+- text: Somali Shilling
+- strong: SRD
+- text: Surinam Dollar
+- strong: SSP
+- text: South Sudanese Pound
+- strong: STN
+- text: Dobra
+- strong: SVC
+- text: El Salvador Colon
+- strong: SYP
+- text: Syrian Pound
+- strong: SZL
+- text: Lilangeni
+- strong: THB
+- text: Baht
+- strong: TJS
+- text: Somoni
+- strong: TMT
+- text: Turkmenistan New Manat
+- strong: TND
+- text: Tunisian Dinar
+- strong: TOP
+- text: Pa’anga
+- strong: TRY
+- text: Turkish Lira
+- strong: TTD
+- text: Trinidad and Tobago Dollar
+- strong: TWD
+- text: New Taiwan Dollar
+- strong: TZS
+- text: Tanzanian Shilling
+- strong: UAH
+- text: Hryvnia
+- strong: UGX
+- text: Uganda Shilling
+- strong: USD
+- text: US Dollar
+- strong: UYU
+- text: Peso Uruguayo
+- strong: UZS
+- text: Uzbekistan Sum
+- strong: VED
+- text: Bolívar Soberano
+- strong: VES
+- text: Bolívar Soberano
+- strong: VND
+- text: Dong
+- strong: VUV
+- text: Vatu
+- strong: WST
+- text: Tala
+- strong: XAF
+- text: CFA Franc BEAC
+- strong: XCD
+- text: East Caribbean Dollar
+- strong: XCG
+- text: Caribbean Guilder
+- strong: XOF
+- text: CFA Franc BCEAO
+- strong: XPF
+- text: CFP Franc
+- strong: YER
+- text: Yemeni Rial
+- strong: ZAR
+- text: Rand
+- strong: ZMW
+- text: Zambian Kwacha
+- strong: ZWG
+- text: Zimbabwe Gold

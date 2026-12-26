@@ -1,0 +1,71 @@
+- link "본문으로 이동":
+    - /url: '#main'
+- banner:
+    - link "hledger 개인 원장":
+        - /url: /
+        - heading "hledger 개인 원장" [level=1]
+    - navigation "도구":
+        - link "디자인 갤러리":
+            - /url: /gallery/
+        - button "설정"
+- main:
+    - region "원장":
+        - tablist "원장 화면":
+            - tab "항목" [selected]
+            - tab "거래"
+            - tab "새 거래"
+            - tab "시세"
+        - tabpanel "항목":
+            - text: /\d+-\d+-\d+ · 개인 원장/
+            - heading "내 항목" [level=3]
+            - paragraph: 항목의 흐름과 자산별 잔액을 살펴보세요.
+            - button "거래 입력"
+            - text: 시작일
+            - textbox "시작일": /\d+-\d+-\d+/
+            - text: 종료일
+            - textbox "종료일": /\d+-\d+-\d+/
+            - complementary:
+                - text: /선택한 항목 \d+-\d+-\d+/
+                - heading "해외 주식 계좌" [level=4]
+                - paragraph: 자산:증권:해외 주식 계좌
+                - text: /Apple Inc\. AAPL \d+\.\d+주 미국 달러 USD \d+,\d+\.\d+ USD 최근 거래/
+                - strong: /\d+-\d+-\d+/
+                - button "이 항목의 거래"
+                - paragraph: 잔액은 종료일까지의 누계입니다. 다른 자산은 합산하지 않습니다.
+            - heading "전체 항목 6" [level=4]
+            - checkbox "하위 항목 포함"
+            - text: 하위 항목 포함 항목 검색
+            - searchbox "항목 검색"
+            - region "자산 계좌":
+                - heading "자산" [level=5]
+                - text: 2개 계좌
+                - button /생활비 통장 자산:예금:생활비 통장 대한민국 원 KRW \d+,\d+,\d+원 거래 \d+건/:
+                    - strong: 생활비 통장
+                    - text: ''
+                - button /해외 주식 계좌 자산:증권:해외 주식 계좌 Apple Inc\. AAPL \d+\.\d+주 미국 달러 USD \d+,\d+\.\d+ USD 거래 \d+건/ [pressed]:
+                    - strong: 해외 주식 계좌
+                    - text: ''
+            - region "비용 분류":
+                - heading "비용" [level=5]
+                - text: 2개 분류
+                - button /식비 비용:생활:식비 대한민국 원 KRW \d+,\d+원 거래 \d+건/:
+                    - strong: 식비
+                    - text: ''
+                - button "온라인 강의와 자료 구독 비용:배움:온라인 강의와 자료 구독 대한민국 원 KRW 0원 거래 0건":
+                    - strong: 온라인 강의와 자료 구독
+                    - text: ''
+            - region "수입 분류":
+                - heading "수입" [level=5]
+                - text: 1개 분류
+                - button /급여 수입:급여 대한민국 원 KRW -\d+,\d+,\d+원 거래 \d+건/:
+                    - strong: 급여
+                    - text: ''
+            - region "자본 항목":
+                - heading "자본" [level=5]
+                - text: 1개 항목
+                - button /기초잔액 자본:기초잔액 대한민국 원 KRW -\d+,\d+,\d+원 거래 1건/:
+                    - strong: 기초잔액
+                    - text: ''
+    - text: hledger · 내 기록을 차분하게
+    - link "디자인 갤러리":
+        - /url: /gallery/
