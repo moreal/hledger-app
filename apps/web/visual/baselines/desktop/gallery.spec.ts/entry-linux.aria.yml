@@ -1,0 +1,122 @@
+- link "본문으로 이동":
+    - /url: '#main'
+- banner:
+    - link "hledger 디자인 갤러리":
+        - /url: '#screens'
+        - heading "hledger 개인 원장" [level=1]
+    - navigation "갤러리 탐색":
+        - link "컴포넌트":
+            - /url: '#foundations'
+        - link "참고 자료":
+            - /url: '#references'
+    - text: 데모
+- main:
+    - region "화면과 상태":
+        - text: 디자인 갤러리 · 가상 데이터
+        - group: 화면 검토
+        - tablist "화면 예시":
+            - tab "계정"
+            - tab "거래"
+            - tab "새 거래" [selected]
+            - tab "시세"
+            - tab "동기화"
+        - tabpanel "새 거래":
+            - text: /\d+년 \d+월 \d+일 · 개인 원장/
+            - heading "새로운 거래" [level=3]
+            - paragraph: 두 분개의 합계가 0이 되도록 입력해 보세요.
+            - text: /\d+\.\d+\.\d+ 기준/
+            - alert
+            - text: 날짜
+            - textbox "날짜": /\d+-\d+-\d+/
+            - text: 내용
+            - textbox "내용":
+                - /placeholder: 어떤 거래였나요?
+                - text: 동네 카페에서 커피
+            - text: 거래 내역에서 알아볼 수 있는 내용으로 적어 주세요.
+            - heading "분개" [level=4]
+            - text: KRW · 단일 통화
+            - paragraph: 받는 계정과 보내는 계정의 합계가 0이 되도록 기록합니다.
+            - text: 내역 1 항목
+            - textbox "내역 1 항목": 비용:식비:카페
+            - text: 내역 1 금액 / 수량 (KRW)
+            - textbox "내역 1 금액 / 수량 (KRW)": /\d+/
+            - text: "/예: \\d+ 또는 -\\d+\\.\\d+ 내역 2 항목/"
+            - textbox "내역 2 항목": 자산:보통예금
+            - text: 내역 2 금액 / 수량 (KRW)
+            - textbox "내역 2 금액 / 수량 (KRW)": /-\d+/
+            - text: "/예: \\d+ 또는 -\\d+\\.\\d+/"
+            - status: 균형이 맞습니다 · 분개 합계 0 KRW
+            - paragraph: 가상 입력을 검토합니다. 실제 원장에는 저장하지 않습니다.
+            - button "입력 검토 데모"
+            - text: 디자인 검토용 예시입니다. 실제 원장과 연결되어 있지 않습니다.
+    - text: /\d+ \/ 컴포넌트/
+    - heading "컴포넌트와 기준" [level=2]
+    - paragraph: 역할에 맞는 강조, 읽기 쉬운 글자, 행동을 안내하는 상태를 비교합니다.
+    - text: BUTTON
+    - heading "행동의 우선순위" [level=3]
+    - paragraph: 핵심 행동에만 강한 색을 사용합니다. 선택된 탐색은 약한 배경으로 구분합니다.
+    - button "주요 행동"
+    - button "보조 행동"
+    - button "사용 불가" [disabled]
+    - status: Tab 키로 포커스를, 클릭으로 동작을 확인하세요.
+    - text: FIELD
+    - heading "입력 상태 비교" [level=3]
+    - text: 정상 · 거래 내용
+    - textbox "정상 · 거래 내용": 동네 카페
+    - text: 어떤 거래인지 알아볼 수 있게 적어 주세요. 읽기 전용 · 원장 통화
+    - textbox "읽기 전용 · 원장 통화": KRW
+    - text: 원장에서 정한 통화입니다. 오류 · 금액
+    - textbox "오류 · 금액" [invalid]: /\d+,\d+/
+    - text: 소수점과 음수를 사용할 수 있습니다.
+    - alert: "/쉼표 없이 입력해 주세요\\. 예: \\d+/"
+    - text: COLOR & FEEDBACK
+    - heading "색의 역할과 상태" [level=3]
+    - strong: 본문
+    - text: /#[\d,.]+[bkmBKM]+/
+    - strong: 강조
+    - text: '#2458A6'
+    - strong: 성공
+    - text: '#23704A'
+    - strong: 주의
+    - text: '#915E0B'
+    - strong: 오류
+    - text: '#B42318 확인 완료 확인 필요 연결 오류'
+    - status:
+        - strong: 다음 행동을 함께 안내합니다
+        - paragraph: 색 외에도 상태 문구와 아이콘으로 의미를 전합니다.
+    - text: TYPOGRAPHY & AMOUNT
+    - heading "역할에 따른 글자" [level=3]
+    - text: 제목
+    - strong: 거래 내역
+    - text: 본문 · 16px
+    - strong: 보통예금
+    - text: /보조 정보 · 14px 자산:은행:보통예금 \d+,\d+,\d+\.\d+원/
+    - paragraph: 통화와 소수 자릿수를 보존합니다. 좁은 화면은 금액을 다음 줄에 배치하며, 글자 확대에 따라 크기도 함께 커집니다.
+    - text: /\d+ \/ 참고 자료/
+    - heading "공식 자료에서 적용한 기준" [level=2]
+    - paragraph: 각 자료의 원칙을 이 갤러리의 사용 맥락에 맞게 적용했습니다.
+    - link "Toss TDS 행의 정보 위계 계정 이름·경로·금액을 공통 행 구조로 정리하고, 긴 정보는 자연스럽게 줄바꿈합니다.":
+        - /url: https://tossmini-docs.toss.im/tds-mobile/components/ListRow/list-row-overview/
+        - strong: Toss TDS
+        - text: ''
+        - paragraph: 계정 이름·경로·금액을 공통 행 구조로 정리하고, 긴 정보는 자연스럽게 줄바꿈합니다.
+    - link "Adobe Spectrum 주목도의 우선순위 화면 예시를 앞에 두고, 주요 행동과 선택된 탐색의 강조를 구분합니다.":
+        - /url: https://spectrum.adobe.com/foundations/composition/attention-hierarchy
+        - strong: Adobe Spectrum
+        - text: ''
+        - paragraph: 화면 예시를 앞에 두고, 주요 행동과 선택된 탐색의 강조를 구분합니다.
+    - link "Daangn SEED 역할에 따른 색 전경·배경·경계와 hover·pressed·disabled 상태를 공통 토큰으로 사용합니다.":
+        - /url: https://seed-design.io/foundations/color/color-role
+        - strong: Daangn SEED
+        - text: ''
+        - paragraph: 전경·배경·경계와 hover·pressed·disabled 상태를 공통 토큰으로 사용합니다.
+    - link "Apple HIG 확대와 접근성 시스템 서체, 확대 가능한 글자, 키보드 포커스와 충분한 조작 영역을 제공합니다.":
+        - /url: https://developer.apple.com/design/human-interface-guidelines/accessibility
+        - strong: Apple HIG
+        - text: ''
+        - paragraph: 시스템 서체, 확대 가능한 글자, 키보드 포커스와 충분한 조작 영역을 제공합니다.
+    - paragraph: 14px·16px 글자 크기와 44px 조작 영역은 이 프로젝트의 구현 기준입니다. 각 회사의 공식 구현이나 전체 디자인 시스템을 재현한 것은 아닙니다.
+    - link "hledger 디자인 시스템":
+        - /url: '#overview'
+    - paragraph: 웹 · 모바일 공통 컴포넌트 검토용
+    - text: /\d+\.\d+/

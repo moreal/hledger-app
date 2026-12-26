@@ -1,0 +1,47 @@
+- link "Skip to content":
+    - /url: '#main'
+- banner:
+    - link "hledger personal ledger":
+        - /url: /
+        - heading "hledger Personal ledger" [level=1]
+    - navigation "Tools":
+        - link "Design gallery":
+            - /url: /gallery/
+        - button "Settings"
+- main:
+    - region "Settings":
+        - heading "Settings" [level=2]
+        - paragraph: View your ledger connection details and current status.
+        - button "Back"
+        - region "Language":
+            - heading "Language" [level=3]
+            - button "한국어"
+            - button "English" [pressed]
+        - region "Ledger connection settings":
+            - text: Local ledger
+            - heading "Ledger connection settings" [level=2]
+            - paragraph: Enter the URL and access token for your running ledger server. The token is cleared when you close or refresh this window.
+            - text: Server URL
+            - textbox "Server URL": /http:\/\/\d+\.\d+\.0\.1:\d+\/graphql/
+            - text: Access token
+            - textbox "Access token": visual-token
+            - button "Ledger connection"
+        - text: Ledger connected
+        - heading "Current ledger connection status" [level=4]
+        - paragraph: Connection status and permission to query ledger data are checked separately.
+        - term: Connection target
+        - definition: /http:\/\/\d+\.\d+\.0\.1:\d+\/graphql/
+        - term: Last successful sync
+        - definition: /\d+\/\d+\/\d+, 9:\d+:\d+ AM/
+        - term: Ledger update lag
+        - definition: /\d+[hmsp]+/
+        - term: Server version / status
+        - definition: 0.1.0 / OK
+        - term: Awaiting save confirmation
+        - definition: None
+        - button "Reload"
+    - heading "Optional feature · Books" [level=3]
+    - button "Enable Books"
+    - text: hledger · A calm place for your records
+    - link "Design gallery":
+        - /url: /gallery/

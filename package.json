@@ -36,7 +36,9 @@
     "lint": "oxlint --deny-warnings",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "build:pages": "node scripts/build-pages.mjs"
+    "build:pages": "node scripts/build-pages.mjs",
+    "test:visual": "yarn workspace @hledger/web test:visual",
+    "test:visual:update": "yarn workspace @hledger/web test:visual:update"
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "3.2.0",

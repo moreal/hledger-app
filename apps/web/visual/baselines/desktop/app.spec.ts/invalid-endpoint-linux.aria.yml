@@ -1,0 +1,33 @@
+- link "본문으로 이동":
+    - /url: '#main'
+- banner:
+    - link "hledger 개인 원장":
+        - /url: /
+        - heading "hledger 개인 원장" [level=1]
+    - navigation "도구":
+        - link "디자인 갤러리":
+            - /url: /gallery/
+        - button "설정"
+- main:
+    - region "설정":
+        - heading "설정" [level=2]
+        - paragraph: 원장 연결 정보와 현재 상태를 확인합니다.
+        - button "돌아가기"
+        - region "언어":
+            - heading "언어" [level=3]
+            - button "한국어" [pressed]
+            - button "English"
+        - region "내 원장과 연결하세요":
+            - text: 로컬 원장
+            - heading "내 원장과 연결하세요" [level=2]
+            - paragraph: 실행 중인 원장 서버 주소와 접근 토큰을 입력하세요. 토큰은 현재 창을 닫거나 새로고침하면 사라집니다.
+            - text: 서버 주소
+            - textbox "서버 주소": https://user:secret@example.com
+            - text: 접근 토큰
+            - textbox "접근 토큰": visual-token
+            - alert:
+                - strong: http 또는 https로 시작하는 서버 주소를 입력해 주세요.
+            - button "원장 연결"
+    - text: hledger · 내 기록을 차분하게
+    - link "디자인 갤러리":
+        - /url: /gallery/

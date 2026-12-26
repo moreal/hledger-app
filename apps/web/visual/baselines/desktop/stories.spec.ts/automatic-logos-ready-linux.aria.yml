@@ -1,0 +1,48 @@
+- main:
+    - text: AUTOMATIC COMPANY IDENTITIES
+    - heading "자동으로 찾은 기업 로고" [level=1]
+    - paragraph: 한국·미국 종목 목록을 공개 Wikidata·Wikimedia Commons 정보와 대조한 실제 저장 결과입니다. 갤러리에는 일치한 기업만 표시합니다.
+    - button "미리보기 다시 읽기"
+    - paragraph:
+        - text: '마지막 갱신:'
+        - time: /\d+\. \d+\. \d+\. 오후 \d+:\d+:\d+/
+        - text: · 일부 종목만 처리한 결과
+    - term: 전체
+    - definition: /\d+,\d+/
+    - term: 처리
+    - definition: '5'
+    - term: 일치
+    - definition: '2'
+    - term: 모호함
+    - definition: '1'
+    - term: 없음
+    - definition: '1'
+    - term: 실패
+    - definition: '1'
+    - paragraph: 모호하거나 찾지 못한 기업은 로고를 추측하지 않습니다. 아래 작은 아이콘은 앱의 AssetIcon이며, 사용자 단위도 기업에 명시적으로 연결한 경우에만 로고를 표시합니다.
+    - text: 회사명·종목 코드 검색
+    - searchbox "회사명·종목 코드 검색"
+    - text: 거래소
+    - combobox "거래소":
+        - option "전체" [selected]
+        - option "KOSPI"
+    - text: 사용자 단위 연결 예시
+    - textbox "사용자 단위 연결 예시":
+        - /placeholder: MY-SHARES
+        - text: MY-SHARES
+    - paragraph: '연결 전 사용자 단위: MY-SHARES'
+    - paragraph: 일치 기업 2개 중 검색 결과 2개 · 현재 2개 표시
+    - article:
+        - text: 삼성
+        - strong: 삼성전자
+        - text: /KOSPI · \d+ MY-SHARES → 삼성전자 · 명시적 연결 예시 이미지 로드 실패 · 문자 표시/
+        - link "Wikimedia Commons 출처 ↗":
+            - /url: https://commons.wikimedia.org/wiki/File:Logo.svg
+        - text: Public domain Example artist
+    - article:
+        - text: 카카
+        - strong: 카카오
+        - text: /KOSPI · \d+ MY-SHARES → 카카오 · 명시적 연결 예시 이미지 로드 실패 · 문자 표시/
+        - link "Wikimedia Commons 출처 ↗":
+            - /url: https://commons.wikimedia.org/wiki/File:Logo.svg
+        - text: Public domain 제작자 정보는 출처 페이지 참조

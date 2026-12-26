@@ -1,0 +1,81 @@
+- main:
+    - text: OFFICIAL HOMEPAGE ICONS
+    - heading "공식 홈페이지에서 찾은 아이콘" [level=1]
+    - paragraph: 한국 종목의 공식 홈페이지 정보로 찾은 웹사이트 아이콘입니다. 기업 로고의 정확성을 검증한 결과가 아니며 Wikimedia Commons 로고와 별도로 표시합니다.
+    - button "미리보기 다시 읽기"
+    - paragraph:
+        - text: '마지막 갱신:'
+        - time: /\d+\. \d+\. \d+\. 오후 \d+:\d+:\d+/
+        - text: · 전체 종목 처리 결과
+    - term: 전체
+    - definition: '3'
+    - term: 처리
+    - definition: '3'
+    - term: 일치
+    - definition: '2'
+    - term: 없음
+    - definition: '1'
+    - term: 실패
+    - definition: '0'
+    - group:
+        - text: 재점검 상세 원인
+        - paragraph: 기존 성공 아이콘을 유지한 항목은 현재 진단 결과와 표시 여부가 다를 수 있습니다.
+        - term: 이번 점검 성공
+        - definition: '1'
+        - term: 시간 초과
+        - definition: '1'
+        - term: 홈페이지 정보 없음
+        - definition: '1'
+    - group:
+        - text: 추출 규칙·재현 정보
+        - paragraph: 이번 실행의 설정·입력 지문입니다. 이전 캐시에서 유지한 결과가 함께 포함될 수 있어 모든 아이콘을 같은 규칙으로 추출했다는 증거는 아닙니다. 사이트 변경과 네트워크 상태에 따라 다음 실행 결과는 달라질 수 있습니다.
+        - paragraph: 서로 다른 실행에서 유지한 캐시 결과가 섞여 있습니다.
+        - term: 규칙 버전
+        - definition: '3'
+        - term: 추출 방법
+        - definition: static-html
+        - term: /종목 목록 SHA-\d+/
+        - definition: abc123
+        - term: 이번 실행 대상 수
+        - definition: '3'
+        - term: 이전 결과 유지 수
+        - definition: '1'
+        - term: '입력 출처: KIND'
+        - definition: "/SHA-\\d+: def456/"
+        - text: '{ "rules": { "version": 3 } }'
+    - paragraph: 아래 작은 아이콘은 앱의 AssetIcon입니다. 공식 홈페이지의 웹사이트 아이콘도 기업 로고와 다를 수 있습니다. 사용자 단위는 기업에 명시적으로 연결한 경우에만 아이콘을 표시합니다.
+    - text: 회사명·종목 코드 검색
+    - searchbox "회사명·종목 코드 검색": 가상바이오
+    - text: 아이콘 연결
+    - combobox "아이콘 연결":
+        - option "전체 기업" [selected]
+        - option "연결됨"
+        - option "미연결"
+    - text: 최근 점검 사유
+    - combobox "최근 점검 사유":
+        - option "전체 사유" [selected]
+        - option "홈페이지 정보 없음"
+        - option "이번 점검 성공"
+        - option "시간 초과"
+    - text: 거래소
+    - combobox "거래소":
+        - option "전체" [selected]
+        - option "KOSDAQ"
+        - option "KOSPI"
+    - text: 사용자 단위 연결 예시
+    - textbox "사용자 단위 연결 예시":
+        - /placeholder: MY-SHARES
+    - paragraph: 전체 목록 3개 중 검색 결과 1개 · 현재 1개 표시
+    - article:
+        - text: 가상
+        - strong: 가상바이오
+        - text: /KOSDAQ · \d+ 연결된 아이콘 없음 · 홈페이지 정보 없음/
+        - group:
+            - text: 최근 점검 진단·원문 주소
+            - term: 사유
+            - definition: 홈페이지 정보 없음
+            - term: 실패·처리 단계
+            - definition: KIND 공식 자료 조회
+        - text: 'KIND에 기록된 원본 홈페이지: http://localhost/ (외부 링크 제한) 홈페이지 정보 기준:'
+        - link "KIND 상장법인 목록 ↗":
+            - /url: https://kind.krx.co.kr/corpgeneral/corpList.do?method=loadInitPage

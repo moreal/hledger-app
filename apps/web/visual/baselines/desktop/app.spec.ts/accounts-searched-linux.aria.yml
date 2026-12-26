@@ -1,0 +1,50 @@
+- link "본문으로 이동":
+    - /url: '#main'
+- banner:
+    - link "hledger 개인 원장":
+        - /url: /
+        - heading "hledger 개인 원장" [level=1]
+    - navigation "도구":
+        - link "디자인 갤러리":
+            - /url: /gallery/
+        - button "설정"
+- main:
+    - region "원장":
+        - tablist "원장 화면":
+            - tab "항목" [selected]
+            - tab "거래"
+            - tab "새 거래"
+            - tab "시세"
+        - tabpanel "항목":
+            - text: /\d+-\d+-\d+ · 개인 원장/
+            - heading "내 항목" [level=3]
+            - paragraph: 항목의 흐름과 자산별 잔액을 살펴보세요.
+            - button "거래 입력"
+            - text: 시작일
+            - textbox "시작일": /\d+-\d+-\d+/
+            - text: 종료일
+            - textbox "종료일": /\d+-\d+-\d+/
+            - complementary:
+                - text: /선택한 항목 \d+-\d+-\d+/
+                - heading "식비" [level=4]
+                - paragraph: 비용:생활:식비
+                - text: /대한민국 원 KRW \d+,\d+원 최근 거래/
+                - strong: /\d+-\d+-\d+/
+                - button "이 항목의 거래"
+                - paragraph: 잔액은 종료일까지의 누계입니다. 다른 자산은 합산하지 않습니다.
+            - heading "전체 항목 2" [level=4]
+            - checkbox "하위 항목 포함" [checked]
+            - text: 하위 항목 포함 항목 검색
+            - searchbox "항목 검색": 비용
+            - region "비용 분류":
+                - heading "비용" [level=5]
+                - text: 2개 분류
+                - button /식비 비용:생활:식비 대한민국 원 KRW \d+,\d+원 거래 \d+건/ [pressed]:
+                    - strong: 식비
+                    - text: ''
+                - button "온라인 강의와 자료 구독 비용:배움:온라인 강의와 자료 구독 대한민국 원 KRW 0원 거래 0건":
+                    - strong: 온라인 강의와 자료 구독
+                    - text: ''
+    - text: hledger · 내 기록을 차분하게
+    - link "디자인 갤러리":
+        - /url: /gallery/

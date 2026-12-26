@@ -1,0 +1,13 @@
+- main:
+    - heading "hledger" [level=1]
+    - navigation: Accounts Transactions Entry Prices Books
+    - heading "Connection settings" [level=2]
+    - paragraph: Enter the server URL and access token.
+    - paragraph: 'Language: English'
+    - heading "Entry" [level=2]
+    - text: Description
+    - textbox "Description": 보관할 초안
+    - status: 2 transactions
+    - code: /assets:example:cash · KRW · \d+\.\d+/
+    - alert:
+        - strong: The network request could not be completed. The save outcome may be unknown. Check the result using the same request.

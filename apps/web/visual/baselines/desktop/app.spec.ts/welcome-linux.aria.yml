@@ -1,0 +1,19 @@
+- link "본문으로 이동":
+    - /url: '#main'
+- banner:
+    - link "hledger 개인 원장":
+        - /url: /
+        - heading "hledger 개인 원장" [level=1]
+    - navigation "도구":
+        - link "디자인 갤러리":
+            - /url: /gallery/
+        - button "설정"
+- main:
+    - region "내 원장과 연결하세요":
+        - text: 개인 원장
+        - heading "내 원장과 연결하세요" [level=2]
+        - paragraph: 설정에서 서버 주소와 접근 토큰을 입력하면 항목과 거래를 볼 수 있습니다.
+        - button "설정으로 이동"
+    - text: hledger · 내 기록을 차분하게
+    - link "디자인 갤러리":
+        - /url: /gallery/

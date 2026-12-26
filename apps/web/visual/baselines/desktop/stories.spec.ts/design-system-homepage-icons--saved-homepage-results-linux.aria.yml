@@ -1,0 +1,10 @@
+- main:
+    - text: OFFICIAL HOMEPAGE ICONS
+    - heading "공식 홈페이지에서 찾은 아이콘" [level=1]
+    - paragraph: 한국 종목의 공식 홈페이지 정보로 찾은 웹사이트 아이콘입니다. 기업 로고의 정확성을 검증한 결과가 아니며 Wikimedia Commons 로고와 별도로 표시합니다.
+    - button "미리보기 다시 읽기"
+    - status:
+        - heading "미리보기 생성 필요" [level=2]
+        - paragraph: 아직 홈페이지 아이콘 미리보기가 없습니다.
+        - paragraph: 종목 목록 동기화 후 아래 명령으로 홈페이지 아이콘을 갱신하고 이 페이지를 다시 읽어 주세요. API 키는 필요하지 않습니다. 배포된 Storybook에서는 로컬 수집 결과를 의도적으로 제외하므로 이 안내가 표시될 수 있습니다.
+        - code: corepack yarn logos:homepages --input /path/to/kind.xls --preview apps/web/.storybook/public/homepage-logos.json
