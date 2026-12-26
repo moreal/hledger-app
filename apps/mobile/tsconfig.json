@@ -5,6 +5,7 @@
   "exclude": [
     "../../node_modules",
     "../../packages/api-contract/legacy",
+    "../../packages/ui-web",
     "../../packages/**/*.test.ts"
   ]
 }

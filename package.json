@@ -2,7 +2,7 @@
   "name": "hledger-app",
   "version": "0.1.0",
   "private": true,
-  "description": "hledger GraphQL API and React/Expo ledger clients",
+  "description": "hledger GraphQL API, SolidJS web and Expo ledger clients",
   "workspaces": [
     "apps/*"
   ],
@@ -44,10 +44,12 @@
     "@graphql-typed-document-node/core": "3.2.0",
     "@lingui/core": "6.10.1",
     "@lingui/react": "6.10.1",
+    "@solidjs/web": "2.0.6",
     "fast-xml-parser": "5.11.2",
     "graphql": "16.14.2",
     "react": "19.3.0",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "solid-js": "2.0.6"
   },
   "devDependencies": {
     "@graphql-codegen/cli": "7.4.6",
@@ -59,7 +61,6 @@
     "@lingui/format-po": "6.10.1",
     "@types/node": "22.20.5",
     "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
     "oxfmt": "0.74.0",
     "oxlint": "1.89.0",
     "tsx": "4.23.15",

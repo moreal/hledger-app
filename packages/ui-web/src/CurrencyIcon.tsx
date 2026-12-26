@@ -10,60 +10,61 @@ export interface CurrencyIconProps {
   size?: CurrencyIconSize | number;
   /** Omit beside visible text; provide when this icon conveys identity alone. */
   label?: string;
-  className?: string;
+  class?: string;
 }
 
-export function CurrencyIcon({ commodity, size = 28, label, className }: CurrencyIconProps) {
-  const icon = getCurrencyIcon(commodity);
-  const dimension =
-    typeof size === 'number' && Number.isFinite(size)
-      ? Math.max(16, size)
-      : currencyIconSizes[typeof size === 'string' ? size : 'medium'];
+export function CurrencyIcon(props: CurrencyIconProps) {
+  const icon = () => getCurrencyIcon(props.commodity);
+  const dimension = () => {
+    const size = props.size ?? 28;
+    if (typeof size !== 'number') return currencyIconSizes[size];
+    return Number.isFinite(size) ? Math.max(16, size) : currencyIconSizes.medium;
+  };
   return (
     <span
-      className={className}
-      role={label ? 'img' : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      data-currency-kind={icon.kind}
-      title={icon.code}
+      class={props.class}
+      role={props.label ? 'img' : undefined}
+      aria-label={props.label}
+      aria-hidden={props.label ? undefined : 'true'}
+      data-currency-kind={icon().kind}
+      title={icon().code}
       style={{
         display: 'inline-flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        alignItems: 'center',
-        flexShrink: 0,
-        width: dimension,
-        height: dimension,
-        borderRadius: dimension * 0.31,
-        background: icon.background,
-        color: icon.foreground,
-        fontFamily: tokens.fontFamily.web,
-        verticalAlign: 'middle',
+        'flex-direction': 'column',
+        'justify-content': 'center',
+        'align-items': 'center',
+        'flex-shrink': 0,
+        width: `${dimension()}px`,
+        height: `${dimension()}px`,
+        'border-radius': `${dimension() * 0.31}px`,
+        background: icon().background,
+        color: icon().foreground,
+        'font-family': tokens.fontFamily.web,
+        'vertical-align': 'middle',
         overflow: 'hidden',
-        lineHeight: 1,
+        'line-height': 1,
       }}
     >
       <span
         aria-hidden="true"
-        style={{ fontSize: dimension * 0.39, fontWeight: 600, lineHeight: 1.1 }}
+        style={{ 'font-size': `${dimension() * 0.39}px`, 'font-weight': 600, 'line-height': 1.1 }}
       >
-        {icon.glyph}
+        {icon().glyph}
       </span>
       <span
         aria-hidden="true"
         style={{
-          fontSize: dimension * 0.215,
-          fontWeight: 600,
-          lineHeight: 1.15,
-          maxWidth: '90%',
+          'font-size': `${dimension() * 0.215}px`,
+          'font-weight': 600,
+          'line-height': 1.15,
+          'max-width': '90%',
           overflow: 'hidden',
-          whiteSpace: 'nowrap',
-          textOverflow: 'ellipsis',
-          letterSpacing: '.02em',
+          'white-space': 'nowrap',
+          'text-overflow': 'ellipsis',
+          'letter-spacing': '.02em',
         }}
       >
-        {icon.code || '·'}
+        {icon().code || '·'}
       </span>
     </span>
   );

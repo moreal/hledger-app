@@ -1,6 +1,10 @@
 {
   "extends": "../../tsconfig.json",
-  "compilerOptions": { "types": ["vite/client", "node", "react"] },
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "types": ["vite/client", "node"]
+  },
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
@@ -8,7 +12,11 @@
     "playwright.config.ts",
     "vite.config.ts",
     "../../packages/**/*.ts",
-    "../../packages/**/*.tsx"
+    "../../packages/ui-web/**/*.tsx"
   ],
-  "exclude": ["../../node_modules", "../../packages/api-contract/legacy"]
+  "exclude": [
+    "../../node_modules",
+    "../../packages/api-contract/legacy",
+    "../../packages/ui-native"
+  ]
 }

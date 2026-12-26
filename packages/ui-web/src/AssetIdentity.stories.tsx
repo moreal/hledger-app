@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import { createJSXDecorator, type Meta, type StoryObj } from 'storybook-solidjs-vite';
 import { AssetIcon, type CatalogAsset } from './AssetIdentity';
 
 const asset = (overrides: Partial<CatalogAsset>): CatalogAsset => ({
@@ -21,11 +21,11 @@ const meta = {
   args: { commodity: 'USD' },
   parameters: { layout: 'centered' },
   decorators: [
-    (Story) => (
-      <div className="ledger-app">
+    createJSXDecorator((Story) => (
+      <div class="ledger-app">
         <Story />
       </div>
-    ),
+    )),
   ],
   tags: ['autodocs'],
 } satisfies Meta<typeof AssetIcon>;

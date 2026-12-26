@@ -14,5 +14,5 @@
     "types": ["node", "react"]
   },
   "include": ["packages/**/*.ts", "packages/**/*.tsx", "services/**/*.ts"],
-  "exclude": ["node_modules", "packages/api-contract/legacy"]
+  "exclude": ["node_modules", "packages/api-contract/legacy", "packages/ui-web"]
 }

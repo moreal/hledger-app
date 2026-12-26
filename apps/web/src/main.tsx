@@ -1,11 +1,9 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { render } from '@solidjs/web';
 import { tokens } from '../../../packages/design-tokens/src/index';
 import '../../../packages/ui-web/src/styles.css';
 import { Gallery } from './Gallery';
 import { App } from './App';
 import { i18n, activateLocale } from '../../../packages/i18n/src/index';
-import { I18nProvider } from '../../../packages/i18n/src/react';
 import { readLocale } from './locale';
 
 const rootStyle = document.documentElement.style;
@@ -41,8 +39,4 @@ function updateDocumentLocale() {
 }
 updateDocumentLocale();
 i18n.on('change', updateDocumentLocale);
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <I18nProvider i18n={i18n}>{isGallery ? <Gallery /> : <App />}</I18nProvider>
-  </StrictMode>,
-);
+render(() => (isGallery ? <Gallery /> : <App />), document.getElementById('root')!);
