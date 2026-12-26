@@ -1,12 +1,6 @@
-import type { Preview } from '@storybook/react-vite';
-import { createElement, useEffect, type ReactNode } from 'react';
-import {
-  activateLocale,
-  i18n,
-  resolveLocale,
-  type AppLocale,
-} from '../../../packages/i18n/src/index.ts';
-import { I18nProvider } from '../../../packages/i18n/src/react.tsx';
+import { createJSXDecorator, type Preview } from 'storybook-solidjs-vite';
+import { createEffect } from 'solid-js';
+import { activateLocale, resolveLocale } from '../../../packages/i18n/src/index.ts';
 import { tokens } from '../../../packages/design-tokens/src/index';
 import '../../../packages/ui-web/src/styles.css';
 import '../src/app.css';
@@ -28,13 +22,6 @@ for (const [name, role] of Object.entries(tokens.typography)) {
 rootStyle.setProperty('--font-family', tokens.fontFamily.web);
 rootStyle.setProperty('--control-min', `${tokens.size.controlMin}px`);
 
-function LocalePreview({ locale, children }: { locale: AppLocale; children?: ReactNode }) {
-  useEffect(() => {
-    activateLocale(locale);
-  }, [locale]);
-  return createElement(I18nProvider, { i18n }, children);
-}
-
 const preview: Preview = {
   parameters: { layout: 'padded', controls: { expanded: true } },
   initialGlobals: { locale: 'ko' },
@@ -52,12 +39,10 @@ const preview: Preview = {
     },
   },
   decorators: [
-    (Story, context) =>
-      createElement(
-        LocalePreview,
-        { locale: resolveLocale(context.globals.locale) },
-        createElement(Story),
-      ),
+    createJSXDecorator((Story, context) => {
+      createEffect(() => resolveLocale(context.globals.locale), activateLocale);
+      return Story();
+    }),
   ],
 };
 export default preview;

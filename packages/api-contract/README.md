@@ -1,7 +1,7 @@
 # GraphQL API 계약
 
 앱 전용 단일 `/graphql` 계약의 원본은 `schema.graphql`과 공유 작업 문서
-`operations.graphql`이다. React와 Expo는 여기서 생성한 같은 작업 타입과
+`operations.graphql`이다. 웹과 Expo는 여기서 생성한 같은 작업 타입과
 TypedDocumentNode를 사용한다. `legacy/`의 OpenAPI·JSON Schema는 비활성 역사
 자료다. 실행 서버·인증·hledger 저장은 `services/api`, 공유 통신·대기열은
 `packages/client`에 구현되어 있다. 이 패키지는 그 계약과 검증·생성 타입을 제공한다.
@@ -109,6 +109,6 @@ health 공개 여부와 관계없이 각 원장 조회·쓰기 필드에 별도 
 영속 중복 방지·동시성·장애 복구는 실제 CLI와 격리된 임시 장부로 검증한다.
 계약 검증이나 타입 생성만으로 저장 성공을 표시해서는 안 된다.
 
-React·Expo 실제 앱은 `packages/client`를 사용하고 디자인 갤러리는 가상 자료를 사용한다.
+웹·Expo 실제 앱은 `packages/client`를 사용하고 디자인 갤러리는 가상 자료를 사용한다.
 [API 저장·복구 제약](../../services/api/README.md)과
 [승인된 설계](../../docs/superpowers/specs/2026-10-19-graphql-design-system-mvp-design.md)를 참고한다.

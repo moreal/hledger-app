@@ -1,6 +1,6 @@
 # 공통 디자인 토큰
 
-`src/index.ts`의 `tokens`가 React 웹과 Expo/React Native의 공통 원본입니다. 순수 TypeScript이며 플랫폼 또는 런타임 의존성이 없습니다. 각 UI 패키지는 상대 경로로 가져와 웹 CSS 변수 또는 네이티브 스타일에 연결합니다.
+`src/index.ts`의 `tokens`가 SolidJS 웹과 Expo/React Native의 공통 원본입니다. 순수 TypeScript이며 플랫폼 또는 런타임 의존성이 없습니다. 각 UI 패키지는 상대 경로로 가져와 웹 CSS 변수 또는 네이티브 스타일에 연결합니다.
 
 | 그룹 | 키와 값 |
 | --- | --- |

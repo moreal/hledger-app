@@ -1,29 +1,28 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import type { Meta, StoryObj } from 'storybook-solidjs-vite';
+import { createSignal, For } from 'solid-js';
 import { LedgerTransportError } from '../../../packages/client/index.ts';
-import { translateError } from '../../../packages/i18n/src/index.ts';
-import { useLingui } from '../../../packages/i18n/src/react.tsx';
+import { translateError, useLingui } from '../../../packages/i18n/src/solid.ts';
 import { Field, Notice } from '../../../packages/ui-web/src/index';
 
-function LanguagePreview({ count }: { count: number }) {
-  const { i18n } = useLingui();
-  const [draft, setDraft] = useState('Example coffee');
-  const navigation = [
-    i18n._(/* i18n */ { id: 'nav.accounts', message: '항목' }),
-    i18n._(/* i18n */ { id: 'nav.transactions', message: '거래' }),
-    i18n._(/* i18n */ { id: 'nav.entry', message: '입력' }),
-    i18n._(/* i18n */ { id: 'nav.prices', message: '시세' }),
-    i18n._(/* i18n */ { id: 'nav.books', message: '책' }),
+function LanguagePreview(props: { count: number }) {
+  const { _, locale } = useLingui();
+  const [draft, setDraft] = createSignal('Example coffee');
+  const navigation = () => [
+    _(/* i18n */ { id: 'nav.accounts', message: '항목' }),
+    _(/* i18n */ { id: 'nav.transactions', message: '거래' }),
+    _(/* i18n */ { id: 'nav.entry', message: '입력' }),
+    _(/* i18n */ { id: 'nav.prices', message: '시세' }),
+    _(/* i18n */ { id: 'nav.books', message: '책' }),
   ];
   return (
     <main
-      className="ledger-app"
-      lang={i18n.locale}
-      style={{ maxWidth: 720, margin: '0 auto', display: 'grid', gap: 24 }}
+      class="ledger-app"
+      lang={locale()}
+      style={{ 'max-width': '720px', margin: '0 auto', display: 'grid', gap: '24px' }}
     >
-      <header style={{ display: 'grid', gap: 20, paddingBlock: 16 }}>
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
+      <header style={{ display: 'grid', gap: '20px', 'padding-block': '16px' }}>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
             <i />
             <i />
             <i />
@@ -33,30 +32,30 @@ function LanguagePreview({ count }: { count: number }) {
         <nav
           style={{
             display: 'flex',
-            gap: 20,
-            flexWrap: 'wrap',
+            gap: '20px',
+            'flex-wrap': 'wrap',
             color: 'var(--color-muted)',
-            fontSize: 'var(--type-label-size)',
+            'font-size': 'var(--type-label-size)',
           }}
         >
-          {navigation.map((label, index) => (
-            <span key={index}>{label}</span>
-          ))}
+          <For each={navigation()} keyed={false}>
+            {(label) => <span>{label()}</span>}
+          </For>
         </nav>
       </header>
       <section
         style={{
           display: 'grid',
-          gap: 16,
-          padding: 24,
+          gap: '16px',
+          padding: '24px',
           background: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-panel)',
+          'border-radius': 'var(--radius-panel)',
         }}
       >
-        <h2>{i18n._(/* i18n */ { id: 'story.connection', message: '연결 설정' })}</h2>
+        <h2>{_(/* i18n */ { id: 'story.connection', message: '연결 설정' })}</h2>
         <p>
-          {i18n._(
+          {_(
             /* i18n */ {
               id: 'story.connectionHelp',
               message: '서버 주소와 접근 토큰을 입력해 주세요.',
@@ -64,36 +63,36 @@ function LanguagePreview({ count }: { count: number }) {
           )}
         </p>
         <p>
-          {i18n._(/* i18n */ { id: 'story.language', message: '언어' })}:{' '}
-          {i18n.locale === 'en' ? 'English' : '한국어'}
+          {_(/* i18n */ { id: 'story.language', message: '언어' })}:{' '}
+          {locale() === 'en' ? 'English' : '한국어'}
         </p>
       </section>
       <section
         style={{
           display: 'grid',
-          gap: 16,
-          padding: 24,
+          gap: '16px',
+          padding: '24px',
           background: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-panel)',
+          'border-radius': 'var(--radius-panel)',
         }}
       >
-        <h2>{i18n._(/* i18n */ { id: 'nav.entry', message: '입력' })}</h2>
+        <h2>{_(/* i18n */ { id: 'nav.entry', message: '입력' })}</h2>
         <Field
-          label={i18n._(/* i18n */ { id: 'story.description', message: '거래 내용' })}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          label={_(/* i18n */ { id: 'story.description', message: '거래 내용' })}
+          value={draft()}
+          onInput={(event) => setDraft(event.currentTarget.value)}
         />
         <p role="status">
-          {i18n._(
+          {_(
             /* i18n */ {
               id: 'story.transactionCount',
               message: '{count, plural, one {거래 #개} other {거래 #개}}',
-              values: { count },
+              values: { count: props.count },
             },
           )}
         </p>
-        <code style={{ overflowWrap: 'anywhere', color: 'var(--color-muted)' }}>
+        <code style={{ 'overflow-wrap': 'anywhere', color: 'var(--color-muted)' }}>
           assets:example:cash · KRW · 1000.00
         </code>
       </section>

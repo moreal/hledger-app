@@ -1,6 +1,6 @@
-import type { StorybookConfig } from '@storybook/react-vite';
+import type { StorybookConfig } from 'storybook-solidjs-vite';
 const config: StorybookConfig = {
-  framework: '@storybook/react-vite',
+  framework: 'storybook-solidjs-vite',
   stories: ['../../../packages/ui-web/src/**/*.stories.tsx', '../src/I18n.stories.tsx'],
   // Scraped previews are local review data, never part of a deployable build.
   staticDirs: (_dirs, { configType }) => (configType === 'DEVELOPMENT' ? ['./public'] : []),

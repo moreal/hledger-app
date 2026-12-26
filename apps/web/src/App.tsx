@@ -1,13 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from 'react';
+import type { ComponentProps } from '@solidjs/web';
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import {
   createLedgerClient,
   LedgerTransportError,
@@ -43,14 +36,13 @@ import {
 import { TradeFields, blankTrade } from './TradeFields';
 import { BookModuleHost } from './book-module';
 import './app.css';
+import { activateLocale, type AppLocale } from '../../../packages/i18n/src/index';
 import {
-  activateLocale,
-  i18n,
-  translateError,
   formatTradeValidation,
-  type AppLocale,
-} from '../../../packages/i18n/src/index';
-import { useLingui } from '../../../packages/i18n/src/react';
+  translate,
+  translateError,
+  useLingui,
+} from '../../../packages/i18n/src/solid';
 import { persistLocale } from './locale';
 
 type Account = NonNullable<AccountsQuery['accounts']>['edges'][number]['node'];
@@ -65,7 +57,7 @@ function localMessage(message: LocalMessage): string {
     ? message
     : 'tradeCause' in message
       ? formatTradeValidation(message.tradeCause)
-      : i18n._(message);
+      : translate(message);
 }
 type RemotePage<T, M = undefined> = {
   rows?: T[];
@@ -155,7 +147,7 @@ const connectionMessages: Record<string, { id: string; message: string }> = {
   },
 };
 const accountGroupNoun = (name: string) =>
-  i18n._(
+  translate(
     /^(assets?|자산)$/i.test(name)
       ? /* i18n */ { id: 'accounts.group.accounts', message: '계좌' }
       : /^(income|revenues?|expenses?|수익|수입|비용|지출)$/i.test(name)
@@ -173,7 +165,7 @@ function displayError(error: UiError): string {
   const cause = typeof error === 'string' ? error : error.cause;
   const message = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : '';
   return connectionMessages[message]
-    ? i18n._(connectionMessages[message])
+    ? translate(connectionMessages[message])
     : typeof cause === 'string'
       ? cause
       : translateError(cause);
@@ -198,25 +190,28 @@ function savedEndpoint() {
     return 'http://127.0.0.1:4000/graphql';
   }
 }
+type Loader<T, M> = (after?: string) => Promise<RemotePage<T, M>>;
 function usePaged<T, M = undefined>(
-  loader: (after?: string) => Promise<RemotePage<T, M>>,
-  revision: number,
-  enabled: boolean,
+  loader: () => Loader<T, M>,
+  revision: () => number,
+  enabled: () => boolean,
 ) {
-  const [state, setState] = useState<RemotePage<T, M>>({});
-  const [loading, setLoading] = useState(false);
-  const [reload, setReload] = useState(0);
-  const generation = useRef(0);
-  const activeLoader = useRef(loader);
-  const busy = useRef(false);
-  const load = useCallback(
-    async (after: string | undefined, serial: number) => {
-      busy.current = true;
-      setLoading(true);
-      try {
-        const result = await loader(after);
-        if (serial !== generation.current) return;
-        setState((old) => ({
+  const [loaded, setLoaded] = createSignal<{ loader?: Loader<T, M>; page: RemotePage<T, M> }>({
+    page: {},
+  });
+  const [busy, setBusy] = createSignal(false);
+  const [reload, setReload] = createSignal(0);
+  let generation = 0;
+  let requesting = false;
+  async function load(loader: Loader<T, M>, after: string | undefined, serial: number) {
+    requesting = true;
+    setBusy(true);
+    try {
+      const result = await loader(after);
+      if (serial !== generation) return;
+      setLoaded(({ page: old }) => ({
+        loader,
+        page: {
           ...result,
           rows: result.rows
             ? after
@@ -225,53 +220,92 @@ function usePaged<T, M = undefined>(
             : old.rows,
           page: result.page ?? old.page,
           meta: result.meta ?? old.meta,
-        }));
-      } catch (error) {
-        if (serial === generation.current) setState((old) => ({ ...old, error: { cause: error } }));
-      } finally {
-        if (serial === generation.current) {
-          busy.current = false;
-          setLoading(false);
-        }
+        },
+      }));
+    } catch (error) {
+      if (serial === generation)
+        setLoaded((old) => ({ loader, page: { ...old.page, error: { cause: error } } }));
+    } finally {
+      if (serial === generation) {
+        requesting = false;
+        setBusy(false);
       }
+    }
+  }
+  createEffect(
+    () => ({ loader: loader(), enabled: enabled(), revision: revision(), reload: reload() }),
+    ({ loader, enabled }) => {
+      const serial = ++generation;
+      setLoaded((old) => ({
+        loader,
+        page: old.loader === loader ? { ...old.page, error: undefined, stale: false } : {},
+      }));
+      requesting = false;
+      setBusy(false);
+      if (enabled) void load(loader, undefined, serial);
+      return () => {
+        generation++;
+      };
     },
-    [loader],
   );
-  useEffect(() => {
-    const serial = ++generation.current;
-    const changed = activeLoader.current !== loader;
-    activeLoader.current = loader;
-    setState((old) => (changed ? {} : { ...old, error: undefined, stale: false }));
-    busy.current = false;
-    setLoading(false);
-    if (enabled) void load(undefined, serial);
-    return () => {
-      generation.current++;
-    };
-  }, [load, loader, revision, enabled, reload]);
-  const current = activeLoader.current === loader && enabled ? state : {};
+  const current = (): RemotePage<T, M> =>
+    enabled() && loaded().loader === loader() ? loaded().page : {};
   return {
-    ...current,
-    loading: enabled && (loading || activeLoader.current !== loader),
-    restart: () => setReload((n) => n + 1),
+    get rows() {
+      return current().rows;
+    },
+    get page() {
+      return current().page;
+    },
+    get meta() {
+      return current().meta;
+    },
+    get error() {
+      return current().error;
+    },
+    get stale() {
+      return current().stale;
+    },
+    get loading() {
+      return enabled() && (busy() || loaded().loader !== loader());
+    },
+    restart: () => {
+      setReload((n) => n + 1);
+    },
     more: () => {
-      if (!busy.current && !current.stale && current.page?.hasNextPage && current.page.endCursor)
-        void load(current.page.endCursor, generation.current);
+      const { stale, page } = current();
+      if (!requesting && !stale && page?.hasNextPage && page.endCursor)
+        void load(loader(), page.endCursor, generation);
     },
   };
 }
-function Empty({ title, children }: { title?: string; children?: React.ReactNode }) {
+function MoreButton(props: { loading: boolean; stale?: boolean; page?: Page; more: () => void }) {
   const { _ } = useLingui();
   return (
-    <div className="empty-state">
-      <span className="empty-glyph">
+    <Show when={props.page?.hasNextPage}>
+      <div class="app-more">
+        <Button variant="secondary" disabled={props.loading || props.stale} onClick={props.more}>
+          {props.loading
+            ? _(/* i18n */ { id: 'web.forms.App.10', message: '읽는 중…' })
+            : _(/* i18n */ { id: 'web.forms.App.11', message: '더 불러오기' })}
+        </Button>
+      </div>
+    </Show>
+  );
+}
+function Empty(props: { title?: string; children?: ComponentProps<'p'>['children'] }) {
+  const { _ } = useLingui();
+  return (
+    <div class="empty-state">
+      <span class="empty-glyph">
         <Icon name="layers" />
       </span>
       <h4>
-        {title ?? _(/* i18n */ { id: 'web.forms.App.164', message: '표시할 기록이 없습니다' })}
+        {props.title ??
+          _(/* i18n */ { id: 'web.forms.App.164', message: '표시할 기록이 없습니다' })}
       </h4>
       <p>
-        {children ??
+        {props.children ??
           _(
             /* i18n */ {
               id: 'web.forms.App.1',
@@ -282,13 +316,7 @@ function Empty({ title, children }: { title?: string; children?: React.ReactNode
     </div>
   );
 }
-function RemoteStatus({
-  loading,
-  error,
-  stale,
-  restart,
-  count,
-}: {
+function RemoteStatus(props: {
   loading: boolean;
   error?: UiError;
   stale?: boolean;
@@ -298,12 +326,12 @@ function RemoteStatus({
   const { _ } = useLingui();
   return (
     <>
-      {error && (
-        <div className="app-error">
+      {props.error && (
+        <div class="app-error">
           <Notice
             tone="danger"
             title={
-              stale
+              props.stale
                 ? _(
                     /* i18n */ {
                       id: 'web.remote.1',
@@ -313,8 +341,8 @@ function RemoteStatus({
                 : _(/* i18n */ { id: 'web.remote.2', message: '자료를 모두 불러오지 못했습니다' })
             }
           >
-            {displayError(error)}
-            {count > 0 &&
+            {displayError(props.error)}
+            {props.count > 0 &&
               _(
                 /* i18n */ {
                   id: 'web.remote.3',
@@ -322,106 +350,109 @@ function RemoteStatus({
                 },
               )}
           </Notice>
-          <Button variant="secondary" onClick={restart}>
-            {stale
+          <Button variant="secondary" onClick={props.restart}>
+            {props.stale
               ? _(/* i18n */ { id: 'web.remote.4', message: '처음부터 다시 읽기' })
               : _(/* i18n */ { id: 'web.remote.5', message: '다시 시도' })}
           </Button>
         </div>
       )}
-      {loading && (
-        <p className="app-loading" role="status">
+      {props.loading && (
+        <p class="app-loading" role="status">
           {_(/* i18n */ { id: 'web.remote.loading', message: '원장을 읽고 있습니다…' })}
         </p>
       )}
     </>
   );
 }
-function Amounts({ values }: { values: readonly { value: string; commodity: string }[] }) {
+function Amounts(props: { values: readonly { value: string; commodity: string }[] }) {
   return (
     <>
-      {values.map((amount, i) => (
-        <Money key={`${amount.commodity}-${i}`} {...amount} />
-      ))}
+      <For each={props.values} keyed={false}>
+        {(amount) => <Money {...amount()} />}
+      </For>
     </>
   );
 }
 
 export function App() {
-  const { i18n, _ } = useLingui();
-  function selectLocale(locale: AppLocale) {
-    activateLocale(locale);
-    persistLocale(locale);
+  const { _, locale } = useLingui();
+  function selectLocale(next: AppLocale) {
+    activateLocale(next);
+    persistLocale(next);
   }
 
-  const [config, setConfig] = useState<Config | null>(null);
-  const [endpoint, setEndpoint] = useState(savedEndpoint);
-  const [token, setToken] = useState('');
-  const [settings, setSettings] = useState(false);
-  const settingsReturnFocus = useRef<HTMLElement | null>(null);
-  const [connectionError, setConnectionError] = useState<UiError>('');
-  const [connecting, setConnecting] = useState(false);
-  const connectionAttempt = useRef(0);
-  const [screen, setScreen] = useState<Screen>('accounts');
-  const [bookPending, setBookPending] = useState(false);
-  const [booksEnabled, setBooksEnabled] = useState(false);
-  const visibleTabs = tabs.filter((tab) => tab.id !== 'books' || booksEnabled);
-  const [revision, setRevision] = useState(0);
-  const [health, setHealth] = useState<HealthQuery['health']>();
-  const [healthError, setHealthError] = useState<UiError>('');
-  const [healthBusy, setHealthBusy] = useState(false);
-  const [accountQuery, setAccountQuery] = useState('');
-  const [selectedAccount, setSelectedAccount] = useState<string>('');
-  const [query, setQuery] = useState('');
-  const [from, setFrom] = useState(monthStart);
-  const [to, setTo] = useState(today);
-  const [accountId, setAccountId] = useState('');
-  const [subaccounts, setSubaccounts] = useState(false);
-  const [tagKey, setTagKey] = useState('');
-  const [tagValue, setTagValue] = useState('');
-  const [commodity, setCommodity] = useState('');
-  const [quoteCommodity, setQuoteCommodity] = useState('');
-  const [selectedTransaction, setSelectedTransaction] = useState('');
-  const [feedback, setFeedback] = useState<LocalMessage>('');
-  const [entry, setEntry] = useState(() => blankEntry());
-  const [entryMode, setEntryMode] = useState<'normal' | 'trade'>('normal');
-  const [trade, setTrade] = useState(blankTrade);
-  const [entryErrors, setEntryErrors] = useState<Record<string, LocalMessage>>({});
-  const [saving, setSaving] = useState(false);
-  const [pending, setPending] = useState<CreateTransactionInput | null>(null);
-  const [saveMessage, setSaveMessageValue] = useState<LocalMessage>('');
-  const [saveTransportError, setSaveTransportError] = useState<{ cause: unknown } | null>(null);
+  const [config, setConfig] = createSignal<Config | null>(null);
+  const [endpoint, setEndpoint] = createSignal(savedEndpoint());
+  const [token, setToken] = createSignal('');
+  const [settings, setSettings] = createSignal(false);
+  let settingsReturnFocus: HTMLElement | null = null;
+  const [connectionError, setConnectionError] = createSignal<UiError>('');
+  const [connecting, setConnecting] = createSignal(false);
+  let connectionAttempt = 0;
+  const [screen, setScreen] = createSignal<Screen>('accounts');
+  const [bookPending, setBookPending] = createSignal(false);
+  const [booksTarget, setBooksTarget] = createSignal<HTMLElement>();
+  const [booksEnabled, setBooksEnabled] = createSignal(false);
+  const visibleTabs = () => tabs.filter((tab) => tab.id !== 'books' || booksEnabled());
+  const [revision, setRevision] = createSignal(0);
+  const [health, setHealth] = createSignal<HealthQuery['health']>();
+  const [healthError, setHealthError] = createSignal<UiError>('');
+  const [healthBusy, setHealthBusy] = createSignal(false);
+  const [accountQuery, setAccountQuery] = createSignal('');
+  const [selectedAccount, setSelectedAccount] = createSignal<string>('');
+  const [query, setQuery] = createSignal('');
+  const [from, setFrom] = createSignal(monthStart());
+  const [to, setTo] = createSignal(today());
+  const [accountId, setAccountId] = createSignal('');
+  const [subaccounts, setSubaccounts] = createSignal(false);
+  const [tagKey, setTagKey] = createSignal('');
+  const [tagValue, setTagValue] = createSignal('');
+  const [commodity, setCommodity] = createSignal('');
+  const [quoteCommodity, setQuoteCommodity] = createSignal('');
+  const [selectedTransaction, setSelectedTransaction] = createSignal('');
+  const [feedback, setFeedback] = createSignal<LocalMessage>('');
+  const [entry, setEntry] = createSignal(blankEntry());
+  const [entryMode, setEntryMode] = createSignal<'normal' | 'trade'>('normal');
+  const [trade, setTrade] = createSignal(blankTrade());
+  const [entryErrors, setEntryErrors] = createSignal<Record<string, LocalMessage>>({});
+  const [saving, setSaving] = createSignal(false);
+  const [pending, setPending] = createSignal<CreateTransactionInput | null>(null);
+  const [saveMessage, setSaveMessageValue] = createSignal<LocalMessage>('');
+  const [saveTransportError, setSaveTransportError] = createSignal<{ cause: unknown } | null>(null);
   function setSaveMessage(message: LocalMessage) {
     setSaveMessageValue(message);
     setSaveTransportError(null);
   }
-  const [saveSuccess, setSaveSuccess] = useState(false);
-  const saveBusy = useRef(false);
-  const client = useMemo(() => (config ? createLedgerClient(config) : null), [config]);
-  const invalidDates = Boolean(from && to && from > to);
-  const filter = useMemo(
-    () => ({
-      ...(query.trim() ? { query: query.trim() } : {}),
-      ...(from ? { from } : {}),
-      ...(to ? { to } : {}),
-      ...(accountId ? { accountId } : {}),
-      includeSubaccounts: subaccounts,
-      ...(tagKey ? { tags: [{ key: tagKey, value: tagValue }] } : {}),
-    }),
-    [query, from, to, accountId, subaccounts, tagKey, tagValue],
-  );
-  const accountsLoader = useCallback(
-    async (after?: string): Promise<RemotePage<Account>> => {
-      if (!client) return {};
-      const result = await client.accounts({
+  const [saveSuccess, setSaveSuccess] = createSignal(false);
+  let saveBusy = false;
+  const client = createMemo(() => {
+    const current = config();
+    return current && createLedgerClient(current);
+  });
+  const connected = () => client() !== null;
+  const invalidDates = () => Boolean(from() && to() && from() > to());
+  const filter = createMemo(() => ({
+    ...(query().trim() ? { query: query().trim() } : {}),
+    ...(from() ? { from: from() } : {}),
+    ...(to() ? { to: to() } : {}),
+    ...(accountId() ? { accountId: accountId() } : {}),
+    includeSubaccounts: subaccounts(),
+    ...(tagKey() ? { tags: [{ key: tagKey(), value: tagValue() }] } : {}),
+  }));
+  const accountsLoader = createMemo(() => {
+    const ledger = client();
+    const search = accountQuery().trim();
+    const asOf = to() || undefined;
+    const includeSubaccounts = subaccounts();
+    return async (after?: string): Promise<RemotePage<Account>> => {
+      if (!ledger) return {};
+      const result = await ledger.accounts({
         first: 100,
         after,
-        filter: {
-          includeEmpty: true,
-          ...(accountQuery.trim() ? { query: accountQuery.trim() } : {}),
-        },
-        asOf: to || undefined,
-        includeSubaccounts: subaccounts,
+        filter: { includeEmpty: true, ...(search ? { query: search } : {}) },
+        asOf,
+        includeSubaccounts,
       });
       const value = result.data?.accounts;
       return {
@@ -430,23 +461,32 @@ export function App() {
         error: graphqlMessage(result.errors),
         stale: cursorError(result.errors),
       };
-    },
-    [client, accountQuery, to, subaccounts],
+    };
+  });
+  const accounts = usePaged(
+    accountsLoader,
+    revision,
+    createMemo(() => connected() && !invalidDates()),
   );
-  const accounts = usePaged(accountsLoader, revision, Boolean(client) && !invalidDates);
-  const transactionLoader = useCallback(
-    async (after?: string): Promise<RemotePage<Transaction, AccountDetail>> => {
-      if (!client) return {};
-      if (accountId) {
-        const result = await client.accountTransactions({
-          id: accountId,
-          filter,
+  const transactionLoader = createMemo(() => {
+    const ledger = client();
+    const id = accountId();
+    const criteria = filter();
+    const start = from();
+    const end = to();
+    const includeSubaccounts = subaccounts();
+    return async (after?: string): Promise<RemotePage<Transaction, AccountDetail>> => {
+      if (!ledger) return {};
+      if (id) {
+        const result = await ledger.accountTransactions({
+          id,
+          filter: criteria,
           first: 50,
           after,
-          from: from || undefined,
-          to: to || undefined,
-          asOf: from && from !== '0001-01-01' ? previousDate(from) : undefined,
-          includeSubaccounts: subaccounts,
+          from: start || undefined,
+          to: end || undefined,
+          asOf: start && start !== '0001-01-01' ? previousDate(start) : undefined,
+          includeSubaccounts,
         });
         const detail = result.data?.account;
         return {
@@ -464,7 +504,7 @@ export function App() {
           stale: cursorError(result.errors),
         };
       }
-      const result = await client.transactions({ filter, first: 50, after });
+      const result = await ledger.transactions({ filter: criteria, first: 50, after });
       const value = result.data?.transactions;
       return {
         rows: value?.edges.map((edge) => edge.node),
@@ -472,27 +512,24 @@ export function App() {
         error: graphqlMessage(result.errors),
         stale: cursorError(result.errors),
       };
-    },
-    [client, accountId, filter, from, to, subaccounts],
-  );
+    };
+  });
   const transactions = usePaged(
     transactionLoader,
     revision,
-    Boolean(client) && screen === 'transactions' && !invalidDates,
+    createMemo(() => connected() && screen() === 'transactions' && !invalidDates()),
   );
-  const priceLoader = useCallback(
-    async (after?: string): Promise<RemotePage<Price>> => {
-      if (!client) return {};
-      const result = await client.prices({
-        first: 50,
-        after,
-        filter: {
-          ...(commodity ? { commodity } : {}),
-          ...(quoteCommodity ? { quoteCommodity } : {}),
-          ...(from ? { from } : {}),
-          ...(to ? { to } : {}),
-        },
-      });
+  const priceLoader = createMemo(() => {
+    const ledger = client();
+    const criteria = {
+      ...(commodity() ? { commodity: commodity() } : {}),
+      ...(quoteCommodity() ? { quoteCommodity: quoteCommodity() } : {}),
+      ...(from() ? { from: from() } : {}),
+      ...(to() ? { to: to() } : {}),
+    };
+    return async (after?: string): Promise<RemotePage<Price>> => {
+      if (!ledger) return {};
+      const result = await ledger.prices({ first: 50, after, filter: criteria });
       const value = result.data?.prices;
       return {
         rows: value?.edges.map((edge) => edge.node),
@@ -500,88 +537,102 @@ export function App() {
         error: graphqlMessage(result.errors),
         stale: cursorError(result.errors),
       };
-    },
-    [client, commodity, quoteCommodity, from, to],
-  );
+    };
+  });
   const prices = usePaged(
     priceLoader,
     revision,
-    Boolean(client) && screen === 'prices' && !invalidDates,
+    createMemo(() => connected() && screen() === 'prices' && !invalidDates()),
   );
-  const observedAssetUnits = useMemo(
-    () => [
-      ...(accounts.rows ?? []).flatMap((account) =>
-        account.balances.map((amount) => amount.commodity),
-      ),
-      ...(transactions.rows ?? []).flatMap((transaction) =>
-        transaction.postings.map((posting) => posting.amount.commodity),
-      ),
-      ...(transactions.meta?.opening ?? []).map((amount) => amount.commodity),
-      ...(transactions.meta?.movements ?? []).map((amount) => amount.commodity),
-      ...(prices.rows ?? []).flatMap((price) => [price.commodity, price.quoteCommodity]),
-    ],
-    [accounts.rows, transactions.rows, transactions.meta, prices.rows],
-  );
+  const observedAssetUnits = createMemo(() => [
+    ...(accounts.rows ?? []).flatMap((account) =>
+      account.balances.map((amount) => amount.commodity),
+    ),
+    ...(transactions.rows ?? []).flatMap((transaction) =>
+      transaction.postings.map((posting) => posting.amount.commodity),
+    ),
+    ...(transactions.meta?.opening ?? []).map((amount) => amount.commodity),
+    ...(transactions.meta?.movements ?? []).map((amount) => amount.commodity),
+    ...(prices.rows ?? []).flatMap((price) => [price.commodity, price.quoteCommodity]),
+  ]);
   const assetUnits = useAssetUnitSuggestions(
-    config?.endpoint,
-    config?.ledgerId,
+    () => config()?.endpoint,
+    () => config()?.ledgerId,
     observedAssetUnits,
   );
-  useEffect(() => {
-    if (!client) return;
-    let current = true;
-    setHealthBusy(true);
-    setHealthError('');
-    client
-      .health()
-      .then((result) => {
-        if (current) {
-          setHealth(result.data?.health);
-          setHealthError(
-            graphqlMessage(result.errors) ||
-              (!result.data?.health ? '연결 상태를 읽지 못했습니다.' : ''),
-          );
-        }
-      })
-      .catch((error: unknown) => {
-        if (current) setHealthError({ cause: error });
-      })
-      .finally(() => {
-        if (current) setHealthBusy(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [client, revision]);
-  const visibleAccounts = accounts.rows ?? [];
-  const featured =
-    visibleAccounts.find((item) => item.id === selectedAccount) ?? visibleAccounts[0];
-  const groups = new Map<string, Account[]>();
-  for (const account of visibleAccounts) {
-    const name = account.fullName.split(':')[0];
-    groups.set(name, [...(groups.get(name) ?? []), account]);
-  }
-  let entrySums = new Map<string, string>();
-  let balanced = false;
-  let tradeError: LocalMessage = '';
-  let draftPostings: CreateTransactionInput['postings'] = entry.postings;
-  try {
-    if (entryMode === 'trade') draftPostings = buildTradePostings(trade);
-    entrySums = new Map(
-      sumPostingsAtCost(draftPostings).map((amount) => [amount.commodity, amount.value]),
-    );
-    balanced = arePostingsBalanced(draftPostings);
-  } catch (error) {
-    tradeError =
-      entryMode === 'trade'
-        ? { tradeCause: error }
-        : /* i18n */ {
-            id: 'web.forms.App.invalidAmount',
-            message: '금액과 가격은 쉼표 없는 숫자여야 하며 가격은 양수여야 합니다.',
-          };
-  }
+  createEffect(
+    () => ({ client: client(), revision: revision() }),
+    ({ client }) => {
+      if (!client) return;
+      let current = true;
+      setHealthBusy(true);
+      setHealthError('');
+      client
+        .health()
+        .then((result) => {
+          if (current) {
+            setHealth(result.data?.health);
+            setHealthError(
+              graphqlMessage(result.errors) ||
+                (!result.data?.health ? '연결 상태를 읽지 못했습니다.' : ''),
+            );
+          }
+        })
+        .catch((error: unknown) => {
+          if (current) setHealthError({ cause: error });
+        })
+        .finally(() => {
+          if (current) setHealthBusy(false);
+        });
+      return () => {
+        current = false;
+      };
+    },
+  );
+  const visibleAccounts = createMemo(() => accounts.rows ?? []);
+  const featured = createMemo(
+    () => visibleAccounts().find((item) => item.id === selectedAccount()) ?? visibleAccounts()[0],
+  );
+  const groups = createMemo(() => {
+    const groups = new Map<string, Account[]>();
+    for (const account of visibleAccounts()) {
+      const name = account.fullName.split(':')[0];
+      groups.set(name, [...(groups.get(name) ?? []), account]);
+    }
+    return Array.from(groups, ([name, accounts]) => ({ name, accounts }));
+  });
+  const draft = createMemo<{
+    postings: CreateTransactionInput['postings'];
+    sums: ReturnType<typeof sumPostingsAtCost>;
+    balanced: boolean;
+    error: LocalMessage;
+  }>(() => {
+    let postings: CreateTransactionInput['postings'] = entry().postings;
+    try {
+      if (entryMode() === 'trade') postings = buildTradePostings(trade());
+      return {
+        postings,
+        sums: sumPostingsAtCost(postings),
+        balanced: arePostingsBalanced(postings),
+        error: '',
+      };
+    } catch (error) {
+      return {
+        postings,
+        sums: [],
+        balanced: false,
+        error:
+          entryMode() === 'trade'
+            ? { tradeCause: error }
+            : /* i18n */ {
+                id: 'web.forms.App.invalidAmount',
+                message: '금액과 가격은 쉼표 없는 숫자여야 하며 가격은 양수여야 합니다.',
+              },
+      };
+    }
+  });
   function openSettings() {
-    settingsReturnFocus.current =
+    settingsReturnFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSettings(true);
     requestAnimationFrame(() => document.getElementById('settings-title')?.focus());
@@ -589,31 +640,34 @@ export function App() {
   function closeSettings() {
     setSettings(false);
     requestAnimationFrame(() => {
-      const target = settingsReturnFocus.current;
+      const target = settingsReturnFocus;
       if (target?.isConnected) target.focus();
-      else document.getElementById(`app-tab-${screen}`)?.focus();
+      else document.getElementById(`app-tab-${screen()}`)?.focus();
     });
   }
   function navigate(next: Screen) {
     setScreen(next);
     setFeedback('');
   }
-  function tabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  function tabKey(event: KeyboardEvent, index: number) {
     let next = index;
-    if (event.key === 'ArrowRight') next = (index + 1) % visibleTabs.length;
+    if (event.key === 'ArrowRight') next = (index + 1) % visibleTabs().length;
     else if (event.key === 'ArrowLeft')
-      next = (index + visibleTabs.length - 1) % visibleTabs.length;
+      next = (index + visibleTabs().length - 1) % visibleTabs().length;
     else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = visibleTabs.length - 1;
+    else if (event.key === 'End') next = visibleTabs().length - 1;
     else return;
     event.preventDefault();
-    navigate(visibleTabs[next].id);
-    document.getElementById(`app-tab-${visibleTabs[next].id}`)?.focus();
+    navigate(visibleTabs()[next].id);
+    document.getElementById(`app-tab-${visibleTabs()[next].id}`)?.focus();
   }
-  async function connect(event: FormEvent) {
+  async function connect(event: SubmitEvent) {
     event.preventDefault();
+    const current = config();
+    const unresolved = pending() || bookPending();
+    const next = { endpoint: endpoint().trim(), token: token().trim() };
     try {
-      const url = new URL(endpoint);
+      const url = new URL(next.endpoint);
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash)
         throw new Error();
     } catch {
@@ -621,44 +675,41 @@ export function App() {
       document.getElementById('connection-endpoint')?.focus();
       return;
     }
-    if (!token.trim()) {
+    if (!next.token) {
       setConnectionError('서버에 설정한 접근 토큰을 입력해 주세요.');
       document.getElementById('connection-token')?.focus();
       return;
     }
-    if (saveBusy.current) {
+    if (saveBusy) {
       setConnectionError('진행 중인 저장 요청이 끝난 뒤 다시 연결해 주세요.');
       return;
     }
     if (
-      (pending || bookPending) &&
-      config &&
-      new URL(endpoint.trim()).toString() !== new URL(config.endpoint).toString()
+      unresolved &&
+      current &&
+      new URL(next.endpoint).toString() !== new URL(current.endpoint).toString()
     ) {
       setConnectionError('저장 결과를 확인하는 동안에는 기존 서버 주소를 유지해 주세요.');
       return;
     }
-    if (connecting) return;
-    const attempt = ++connectionAttempt.current;
+    if (connecting()) return;
+    const attempt = ++connectionAttempt;
     setConnectionError('');
     setConnecting(true);
     try {
-      const handshake = await createLedgerClient({
-        endpoint: endpoint.trim(),
-        token: token.trim(),
-      }).health();
-      if (attempt !== connectionAttempt.current) return;
+      const handshake = await createLedgerClient(next).health();
+      if (attempt !== connectionAttempt) return;
       const ledgerId = handshake.data?.health?.details?.ledgerId;
       if (typeof ledgerId !== 'string' || !ledgerId)
         throw new Error(
           graphqlMessage(handshake.errors) ||
             '원장 접근 권한을 확인하지 못했습니다. 서버 주소와 접근 토큰을 확인해 주세요.',
         );
-      if ((pending || bookPending) && config && config.ledgerId !== ledgerId)
+      if (unresolved && current && current.ledgerId !== ledgerId)
         throw new Error(
           '기존 요청의 원장과 다릅니다. 원래 원장에 다시 연결해야 저장 결과를 확인할 수 있습니다.',
         );
-      if (config && config.ledgerId !== ledgerId) {
+      if (current && current.ledgerId !== ledgerId) {
         setEntry(blankEntry());
         setEntryErrors({});
         setSaveMessage('');
@@ -673,28 +724,28 @@ export function App() {
         );
       }
       setHealth(handshake.data?.health);
-      setConfig({ endpoint: endpoint.trim(), token: token.trim(), ledgerId });
+      setConfig({ ...next, ledgerId });
       closeSettings();
       try {
-        localStorage.setItem('hledger.endpoint', endpoint.trim());
+        localStorage.setItem('hledger.endpoint', next.endpoint);
       } catch {
         /* Endpoint persistence is optional. */
       }
     } catch (error) {
-      if (attempt === connectionAttempt.current) setConnectionError({ cause: error });
+      if (attempt === connectionAttempt) setConnectionError({ cause: error });
     } finally {
-      if (attempt === connectionAttempt.current) setConnecting(false);
+      if (attempt === connectionAttempt) setConnecting(false);
     }
   }
   function updateEntry(change: (old: Entry) => Entry) {
-    if (pending || saving) return;
+    if (pending() || saving()) return;
     setEntry(change);
     setEntryErrors({});
     setSaveMessage('');
     setSaveSuccess(false);
   }
   function copyTransaction(transaction: Transaction) {
-    if (pending || saving) {
+    if (pending() || saving()) {
       setFeedback(
         /* i18n */ {
           id: 'web.forms.App.state.2',
@@ -732,21 +783,25 @@ export function App() {
     );
     requestAnimationFrame(() => document.getElementById('entry-description')?.focus());
   }
-  async function submitEntry(event: FormEvent) {
+  async function submitEntry(event: SubmitEvent) {
     event.preventDefault();
-    if (!client || connecting || saveBusy.current) return;
+    const ledger = client();
+    const draftEntry = entry();
+    const { postings, balanced, error: draftError } = draft();
+    const original = pending();
+    if (!ledger || connecting() || saveBusy) return;
     const errors: Record<string, LocalMessage> = {};
-    if (!entry.date || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date))
+    if (!draftEntry.date || !/^\d{4}-\d{2}-\d{2}$/.test(draftEntry.date))
       errors.date = /* i18n */ {
         id: 'web.forms.App.state.4',
         message: '거래 날짜를 입력해 주세요.',
       };
-    if (!entry.description.trim())
+    if (!draftEntry.description.trim())
       errors.description = /* i18n */ {
         id: 'web.forms.App.state.5',
         message: '거래 내용을 입력해 주세요.',
       };
-    draftPostings.forEach((posting, i) => {
+    postings.forEach((posting, i) => {
       if (!posting.accountName.trim())
         errors[`postings[${i}].accountName`] = /* i18n */ {
           id: 'web.forms.App.state.6',
@@ -764,7 +819,7 @@ export function App() {
         };
     });
     const keys = new Set<string>();
-    entry.tags.forEach((tag, i) => {
+    draftEntry.tags.forEach((tag, i) => {
       if (keys.has(tag.key))
         errors[`tags[${i}].key`] = /* i18n */ {
           id: 'web.forms.App.state.9',
@@ -773,22 +828,22 @@ export function App() {
       keys.add(tag.key);
     });
     if (!balanced)
-      errors.input = tradeError || /* i18n */ {
+      errors.input = draftError || /* i18n */ {
         id: 'web.forms.App.state.10',
         message: '가격을 반영한 자산별 금액의 합계가 0이 되어야 합니다.',
       };
-    if (!pending && Object.keys(errors).length) {
+    if (!original && Object.keys(errors).length) {
       setEntryErrors(errors);
       focusError(errors);
       return;
     }
-    const input: CreateTransactionInput = pending ?? {
+    const input: CreateTransactionInput = original ?? {
       idempotencyKey: newIdempotencyKey(),
-      date: entry.date,
-      description: entry.description,
-      ...(entry.code ? { code: entry.code } : {}),
-      ...(entry.clientReference ? { clientReference: entry.clientReference } : {}),
-      postings: draftPostings.map((posting) => ({
+      date: draftEntry.date,
+      description: draftEntry.description,
+      ...(draftEntry.code ? { code: draftEntry.code } : {}),
+      ...(draftEntry.clientReference ? { clientReference: draftEntry.clientReference } : {}),
+      postings: postings.map((posting) => ({
         accountName: posting.accountName,
         amount: { ...posting.amount },
         ...(posting.cost
@@ -796,17 +851,17 @@ export function App() {
           : {}),
         ...(posting.memo ? { memo: posting.memo } : {}),
       })),
-      tags: entry.tags.map((tag) => ({ ...tag })),
+      tags: draftEntry.tags.map((tag) => ({ ...tag })),
     };
     assetUnits.remember(input.postings.map((posting) => posting.amount.commodity));
-    const wasPending = pending !== null;
-    saveBusy.current = true;
+    const wasPending = original !== null;
+    saveBusy = true;
     setSaving(true);
     setSaveMessage('');
     setSaveSuccess(false);
     setEntryErrors({});
     try {
-      const result = await client.createTransaction(input);
+      const result = await ledger.createTransaction(input);
       const payload = result.data?.createTransaction;
       if (payload?.transaction) {
         setPending(null);
@@ -901,7 +956,7 @@ export function App() {
         setSaveTransportError({ cause: error });
       }
     } finally {
-      saveBusy.current = false;
+      saveBusy = false;
       setSaving(false);
     }
   }
@@ -911,61 +966,51 @@ export function App() {
       document.getElementById(path ? `entry-${path}` : 'entry-error-summary')?.focus(),
     );
   }
-  const dateControls = (
-    <div className="app-date-controls">
+  const DateControls = () => (
+    <div class="app-date-controls">
       <Field
         label={_(/* i18n */ { id: 'web.forms.App.8', message: '시작일' })}
         type="date"
-        value={from}
-        max={to || undefined}
-        onChange={(event) => setFrom(event.target.value)}
+        value={from()}
+        max={to() || undefined}
+        onInput={(event) => setFrom(event.currentTarget.value)}
       />
       <Field
         label={_(/* i18n */ { id: 'web.forms.App.9', message: '종료일' })}
         type="date"
-        value={to}
-        min={from || undefined}
-        onChange={(event) => setTo(event.target.value)}
+        value={to()}
+        min={from() || undefined}
+        onInput={(event) => setTo(event.currentTarget.value)}
       />
     </div>
   );
-  const moreButton = (data: { loading: boolean; stale?: boolean; page?: Page; more: () => void }) =>
-    data.page?.hasNextPage && (
-      <div className="app-more">
-        <Button variant="secondary" disabled={data.loading || data.stale} onClick={data.more}>
-          {data.loading
-            ? _(/* i18n */ { id: 'web.forms.App.10', message: '읽는 중…' })
-            : _(/* i18n */ { id: 'web.forms.App.11', message: '더 불러오기' })}
-        </Button>
-      </div>
-    );
   return (
-    <AssetMetadataProvider client={client} revision={revision}>
-      <div className="ledger-app gallery-shell">
-        <a className="skip-link" href="#main">
+    <AssetMetadataProvider client={client()} revision={revision()}>
+      <div class="ledger-app gallery-shell">
+        <a class="skip-link" href="#main">
           {_(/* i18n */ { id: 'web.settings.6', message: '본문으로 이동' })}
         </a>
-        <div className="main-shell">
-          <header className="topbar">
+        <div class="main-shell">
+          <header class="topbar">
             <a
-              className="brand"
+              class="brand"
               href={import.meta.env.BASE_URL}
               aria-label={_(/* i18n */ { id: 'web.settings.1', message: 'hledger 개인 원장' })}
             >
-              <span className="brand-mark" aria-hidden="true">
+              <span class="brand-mark" aria-hidden="true">
                 <i />
                 <i />
                 <i />
               </span>
               <h1>
                 hledger
-                <span className="brand-caption">
+                <span class="brand-caption">
                   {_(/* i18n */ { id: 'web.settings.7', message: '개인 원장' })}
                 </span>
               </h1>
             </a>
             <nav
-              className="gallery-nav"
+              class="gallery-nav"
               aria-label={_(/* i18n */ { id: 'web.settings.2', message: '도구' })}
             >
               <a href={`${import.meta.env.BASE_URL}gallery/`}>
@@ -975,7 +1020,7 @@ export function App() {
                 data-testid="nav-settings"
                 id="app-settings-button"
                 variant="quiet"
-                aria-current={settings ? 'page' : undefined}
+                aria-current={settings() ? 'page' : undefined}
                 onClick={openSettings}
               >
                 {_(/* i18n */ { id: 'nav.settings', message: '설정' })}
@@ -983,11 +1028,11 @@ export function App() {
             </nav>
           </header>
           <main id="main">
-            {settings && (
-              <section className="app-settings" id="app-settings" aria-labelledby="settings-title">
-                <div className="app-settings-heading">
+            {settings() && (
+              <section class="app-settings" id="app-settings" aria-labelledby="settings-title">
+                <div class="app-settings-heading">
                   <div>
-                    <h2 id="settings-title" tabIndex={-1}>
+                    <h2 id="settings-title" tabindex={-1}>
                       {_(/* i18n */ { id: 'nav.settings', message: '설정' })}
                     </h2>
                     <p>
@@ -1009,7 +1054,7 @@ export function App() {
                   <Button
                     data-testid="locale-ko"
                     variant="secondary"
-                    aria-pressed={i18n.locale === 'ko'}
+                    aria-pressed={locale() === 'ko' ? 'true' : 'false'}
                     onClick={() => selectLocale('ko')}
                   >
                     {_(/* i18n */ { id: 'web.forms.App.23', message: '한국어' })}
@@ -1017,19 +1062,19 @@ export function App() {
                   <Button
                     data-testid="locale-en"
                     variant="secondary"
-                    aria-pressed={i18n.locale === 'en'}
+                    aria-pressed={locale() === 'en' ? 'true' : 'false'}
                     onClick={() => selectLocale('en')}
                   >
                     English
                   </Button>
                 </section>
-                <section className="app-connection" aria-labelledby="connection-title">
+                <section class="app-connection" aria-labelledby="connection-title">
                   <div>
-                    <span className="eyebrow">
+                    <span class="eyebrow">
                       {_(/* i18n */ { id: 'settings.localLedger', message: '로컬 원장' })}
                     </span>
                     <h2 id="connection-title">
-                      {config
+                      {config()
                         ? _(/* i18n */ { id: 'web.settings.27', message: '원장 연결 설정' })
                         : _(/* i18n */ { id: 'web.settings.28', message: '내 원장과 연결하세요' })}
                     </h2>
@@ -1049,53 +1094,53 @@ export function App() {
                       )}
                     </p>
                   </div>
-                  <form onSubmit={connect} className="app-connection-form">
+                  <form onSubmit={connect} class="app-connection-form">
                     <Field
                       id="connection-endpoint"
                       label={_(/* i18n */ { id: 'web.settings.3', message: '서버 주소' })}
                       type="url"
-                      value={endpoint}
-                      onChange={(event) => setEndpoint(event.target.value)}
+                      value={endpoint()}
+                      onInput={(event) => setEndpoint(event.currentTarget.value)}
                       required
-                      disabled={connecting || saving || Boolean(pending)}
+                      disabled={connecting() || saving() || Boolean(pending())}
                     />
                     <Field
                       id="connection-token"
                       label={_(/* i18n */ { id: 'web.settings.4', message: '접근 토큰' })}
                       type="password"
-                      autoComplete="off"
-                      value={token}
-                      onChange={(event) => setToken(event.target.value)}
+                      autocomplete="off"
+                      value={token()}
+                      onInput={(event) => setToken(event.currentTarget.value)}
                       required
-                      disabled={connecting || saving}
+                      disabled={connecting() || saving()}
                     />
-                    {connectionError && (
-                      <Notice title={displayError(connectionError)} tone="danger" />
+                    {connectionError() && (
+                      <Notice title={displayError(connectionError())} tone="danger" />
                     )}
-                    <Button type="submit" disabled={connecting || saving}>
-                      {connecting
+                    <Button type="submit" disabled={connecting() || saving()}>
+                      {connecting()
                         ? _(/* i18n */ { id: 'web.settings.29', message: '연결 확인 중…' })
                         : _(/* i18n */ { id: 'web.settings.30', message: '원장 연결' })}{' '}
                       <Icon name="arrow" />
                     </Button>
                   </form>
                 </section>
-                {config && (
-                  <div className="sync-view">
-                    <div className="sync-summary">
-                      <span className="sync-icon">
+                {config() && (
+                  <div class="sync-view">
+                    <div class="sync-summary">
+                      <span class="sync-icon">
                         <Icon name="sync" />
                       </span>
                       <Badge
                         tone={
-                          health?.connectionStatus === 'CONNECTED' && !healthError
+                          health()?.connectionStatus === 'CONNECTED' && !healthError()
                             ? 'success'
                             : 'warning'
                         }
                       >
-                        {healthBusy
+                        {healthBusy()
                           ? _(/* i18n */ { id: 'web.settings.31', message: '확인 중' })
-                          : health?.connectionStatus === 'CONNECTED' && !healthError
+                          : health()?.connectionStatus === 'CONNECTED' && !healthError()
                             ? _(/* i18n */ { id: 'web.settings.32', message: '원장 연결됨' })
                             : _(/* i18n */ { id: 'web.settings.33', message: '연결 확인 필요' })}
                       </Badge>
@@ -1111,7 +1156,7 @@ export function App() {
                         )}
                       </p>
                     </div>
-                    {healthError && (
+                    {healthError() && (
                       <Notice
                         tone="danger"
                         title={_(
@@ -1121,22 +1166,22 @@ export function App() {
                           },
                         )}
                       >
-                        {displayError(healthError)}
+                        {displayError(healthError())}
                       </Notice>
                     )}
-                    <dl className="sync-details">
+                    <dl class="sync-details">
                       <div>
                         <dt>{_(/* i18n */ { id: 'web.settings.17', message: '연결 대상' })}</dt>
-                        <dd>{config.endpoint}</dd>
+                        <dd>{config()?.endpoint}</dd>
                       </div>
                       <div>
                         <dt>
                           {_(/* i18n */ { id: 'web.settings.18', message: '마지막 성공 동기화' })}
                         </dt>
                         <dd>
-                          {health?.lastSuccessfulSyncAt
-                            ? new Date(health.lastSuccessfulSyncAt).toLocaleString(
-                                i18n.locale === 'en' ? 'en-US' : 'ko-KR',
+                          {health()?.lastSuccessfulSyncAt
+                            ? new Date(health()!.lastSuccessfulSyncAt!).toLocaleString(
+                                locale() === 'en' ? 'en-US' : 'ko-KR',
                               )
                             : _(
                                 /* i18n */ {
@@ -1151,13 +1196,13 @@ export function App() {
                           {_(/* i18n */ { id: 'web.settings.19', message: '원장 반영 지연' })}
                         </dt>
                         <dd>
-                          {health?.indexerLagSeconds == null
+                          {health()?.indexerLagSeconds == null
                             ? _(/* i18n */ { id: 'web.settings.35', message: '알 수 없음' })
                             : _(
                                 /* i18n */ {
                                   id: 'settings.lagSeconds',
                                   message: '{seconds}초',
-                                  values: { seconds: health.indexerLagSeconds },
+                                  values: { seconds: health()?.indexerLagSeconds },
                                 },
                               )}
                         </dd>
@@ -1167,8 +1212,8 @@ export function App() {
                           {_(/* i18n */ { id: 'web.settings.20', message: '서버 버전 / 상태' })}
                         </dt>
                         <dd>
-                          {health
-                            ? `${health.version} / ${health.status}`
+                          {health()
+                            ? `${health()?.version} / ${health()?.status}`
                             : _(/* i18n */ { id: 'web.settings.36', message: '알 수 없음' })}
                         </dd>
                       </div>
@@ -1177,7 +1222,7 @@ export function App() {
                           {_(/* i18n */ { id: 'web.settings.21', message: '저장 확인 대기' })}
                         </dt>
                         <dd>
-                          {pending
+                          {pending()
                             ? _(
                                 /* i18n */ {
                                   id: 'web.settings.37',
@@ -1190,7 +1235,7 @@ export function App() {
                     </dl>
                     <Button
                       variant="secondary"
-                      disabled={healthBusy}
+                      disabled={healthBusy()}
                       onClick={() => setRevision((n) => n + 1)}
                     >
                       {_(/* i18n */ { id: 'web.settings.22', message: '다시 읽기 ' })}
@@ -1200,23 +1245,25 @@ export function App() {
                 )}
               </section>
             )}
-            {client && (
-              <BookModuleHost
-                key={client.identity}
-                client={client}
-                ledgerId={config!.ledgerId}
-                revision={revision}
-                settings={settings}
-                visible={screen === 'books'}
-                disabled={connecting}
-                onPendingChange={setBookPending}
-                onEnabled={setBooksEnabled}
-                onChanged={() => setRevision((n) => n + 1)}
-              />
-            )}
-            {!settings && !config && (
-              <section className="app-welcome" aria-labelledby="welcome-title">
-                <span className="eyebrow">
+            <Show when={client()?.identity} keyed>
+              {(_identity) => (
+                <BookModuleHost
+                  client={client()!}
+                  ledgerId={config()!.ledgerId}
+                  revision={revision()}
+                  settings={settings()}
+                  visible={screen() === 'books'}
+                  disabled={connecting()}
+                  contentTarget={booksTarget()}
+                  onPendingChange={setBookPending}
+                  onEnabled={setBooksEnabled}
+                  onChanged={() => setRevision((n) => n + 1)}
+                />
+              )}
+            </Show>
+            {!settings() && !config() && (
+              <section class="app-welcome" aria-labelledby="welcome-title">
+                <span class="eyebrow">
                   {_(/* i18n */ { id: 'web.settings.23', message: '개인 원장' })}
                 </span>
                 <h2 id="welcome-title">
@@ -1237,49 +1284,50 @@ export function App() {
                 </Button>
               </section>
             )}
-            {config && (
+            {config() && (
               <section
-                hidden={settings}
-                className="screen-preview app-workspace"
+                hidden={settings()}
+                class="screen-preview app-workspace"
                 aria-label={_(/* i18n */ { id: 'web.forms.App.55', message: '원장' })}
               >
                 <div
-                  className="screen-tabs"
+                  class="screen-tabs"
                   role="tablist"
                   aria-label={_(/* i18n */ { id: 'web.forms.App.56', message: '원장 화면' })}
                 >
-                  {visibleTabs.map((tab, index) => (
-                    <button
-                      key={tab.id}
-                      role="tab"
-                      id={`app-tab-${tab.id}`}
-                      aria-selected={screen === tab.id}
-                      tabIndex={screen === tab.id ? 0 : -1}
-                      aria-controls="app-screen"
-                      onClick={() => navigate(tab.id)}
-                      onKeyDown={(event) => tabKey(event, index)}
-                    >
-                      <Icon name={tab.icon} />
-                      {_(tab.label)}
-                    </button>
-                  ))}
+                  <For each={visibleTabs()} keyed={(tab) => tab.id}>
+                    {(tab, index) => (
+                      <button
+                        role="tab"
+                        id={`app-tab-${tab().id}`}
+                        aria-selected={screen() === tab().id ? 'true' : 'false'}
+                        tabindex={screen() === tab().id ? 0 : -1}
+                        aria-controls="app-screen"
+                        onClick={() => navigate(tab().id)}
+                        onKeyDown={(event) => tabKey(event, index())}
+                      >
+                        <Icon name={tab().icon} />
+                        {_(tab().label)}
+                      </button>
+                    )}
+                  </For>
                 </div>
                 <div
-                  className="screen-body"
+                  class="screen-body"
                   role="tabpanel"
                   id="app-screen"
-                  aria-labelledby={`app-tab-${screen}`}
+                  aria-labelledby={`app-tab-${screen()}`}
                 >
-                  <div className="screen-heading">
+                  <div class="screen-heading">
                     <div>
-                      <span className="eyebrow">
+                      <span class="eyebrow">
                         {today()}
                         {_(/* i18n */ { id: 'web.forms.App.57', message: ' · 개인 원장' })}
                       </span>
-                      <h3>{_(copy[screen][0])}</h3>
-                      <p>{_(copy[screen][1])}</p>
+                      <h3>{_(copy[screen()][0])}</h3>
+                      <p>{_(copy[screen()][1])}</p>
                     </div>
-                    {screen === 'accounts' ? (
+                    {screen() === 'accounts' ? (
                       <Button onClick={() => navigate('entry')}>
                         <Icon name="plus" />
                         {_(/* i18n */ { id: 'web.forms.App.58', message: '거래 입력' })}
@@ -1288,20 +1336,22 @@ export function App() {
                       <Button
                         variant="quiet"
                         onClick={() => setRevision((n) => n + 1)}
-                        disabled={healthBusy}
+                        disabled={healthBusy()}
                       >
                         <Icon name="sync" />
                         {_(/* i18n */ { id: 'web.forms.App.59', message: '새로 읽기' })}
                       </Button>
                     )}
                   </div>
-                  <div className="action-feedback" role="status">
-                    {localMessage(feedback)}
+                  <div class="action-feedback" role="status">
+                    {localMessage(feedback())}
                   </div>
-                  {(screen === 'accounts' || screen === 'transactions' || screen === 'prices') && (
+                  {(screen() === 'accounts' ||
+                    screen() === 'transactions' ||
+                    screen() === 'prices') && (
                     <>
-                      {dateControls}
-                      {invalidDates && (
+                      <DateControls />
+                      {invalidDates() && (
                         <Notice
                           tone="danger"
                           title={_(
@@ -1321,77 +1371,91 @@ export function App() {
                       )}
                     </>
                   )}
-                  {screen === 'accounts' && (
+                  {screen() === 'accounts' && (
                     <>
-                      <RemoteStatus {...accounts} count={visibleAccounts.length} />
-                      <div className="accounts-layout">
-                        <aside className="account-overview">
-                          {featured ? (
-                            <div className="balance-feature">
-                              <div className="balance-feature__top">
-                                <span>
-                                  <Icon name="accounts" />
-                                  {_(/* i18n */ { id: 'web.forms.App.62', message: '선택한 항목' })}
+                      <RemoteStatus {...accounts} count={visibleAccounts().length} />
+                      <div class="accounts-layout">
+                        <aside class="account-overview">
+                          <Show
+                            when={featured()}
+                            fallback={
+                              <div class="balance-feature">
+                                <span class="eyebrow">
+                                  {_(/* i18n */ { id: 'web.forms.App.67', message: '자산별 잔액' })}
                                 </span>
-                                <span>
-                                  {to ||
-                                    _(/* i18n */ { id: 'web.forms.App.63', message: '전체 기간' })}
-                                </span>
+                                <h4>
+                                  {_(
+                                    /* i18n */ {
+                                      id: 'web.forms.App.68',
+                                      message: '항목을 선택하세요',
+                                    },
+                                  )}
+                                </h4>
+                                <p class="feature-path">
+                                  {_(
+                                    /* i18n */ {
+                                      id: 'web.forms.App.69',
+                                      message: '원장에서 읽은 항목이 여기에 표시됩니다.',
+                                    },
+                                  )}
+                                </p>
                               </div>
-                              <h4>{featured.name}</h4>
-                              <p className="feature-path">{featured.fullName}</p>
-                              <div className="feature-balances">
-                                <Amounts values={featured.balances} />
+                            }
+                          >
+                            {(account) => (
+                              <div class="balance-feature">
+                                <div class="balance-feature__top">
+                                  <span>
+                                    <Icon name="accounts" />
+                                    {_(
+                                      /* i18n */ { id: 'web.forms.App.62', message: '선택한 항목' },
+                                    )}
+                                  </span>
+                                  <span>
+                                    {to() ||
+                                      _(
+                                        /* i18n */ { id: 'web.forms.App.63', message: '전체 기간' },
+                                      )}
+                                  </span>
+                                </div>
+                                <h4>{account().name}</h4>
+                                <p class="feature-path">{account().fullName}</p>
+                                <div class="feature-balances">
+                                  <Amounts values={account().balances} />
+                                </div>
+                                <div class="feature-meta">
+                                  <span>
+                                    {_(/* i18n */ { id: 'web.forms.App.64', message: '최근 거래' })}
+                                  </span>
+                                  <strong>
+                                    {account().lastPostedDate ??
+                                      _(
+                                        /* i18n */ { id: 'web.forms.App.65', message: '아직 없음' },
+                                      )}
+                                  </strong>
+                                </div>
+                                <Button
+                                  class="feature-action"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setAccountId(account().id);
+                                    setAccountQuery('');
+                                    setQuery('');
+                                    setScreen('transactions');
+                                  }}
+                                >
+                                  {_(
+                                    /* i18n */ {
+                                      id: 'web.forms.App.66',
+                                      message: '이 항목의 거래 ',
+                                    },
+                                  )}
+                                  <Icon name="arrow" />
+                                </Button>
                               </div>
-                              <div className="feature-meta">
-                                <span>
-                                  {_(/* i18n */ { id: 'web.forms.App.64', message: '최근 거래' })}
-                                </span>
-                                <strong>
-                                  {featured.lastPostedDate ??
-                                    _(/* i18n */ { id: 'web.forms.App.65', message: '아직 없음' })}
-                                </strong>
-                              </div>
-                              <Button
-                                className="feature-action"
-                                variant="secondary"
-                                onClick={() => {
-                                  setAccountId(featured.id);
-                                  setAccountQuery('');
-                                  setQuery('');
-                                  setScreen('transactions');
-                                }}
-                              >
-                                {_(
-                                  /* i18n */ { id: 'web.forms.App.66', message: '이 항목의 거래 ' },
-                                )}
-                                <Icon name="arrow" />
-                              </Button>
-                            </div>
-                          ) : (
-                            <div className="balance-feature">
-                              <span className="eyebrow">
-                                {_(/* i18n */ { id: 'web.forms.App.67', message: '자산별 잔액' })}
-                              </span>
-                              <h4>
-                                {_(
-                                  /* i18n */ {
-                                    id: 'web.forms.App.68',
-                                    message: '항목을 선택하세요',
-                                  },
-                                )}
-                              </h4>
-                              <p className="feature-path">
-                                {_(
-                                  /* i18n */ {
-                                    id: 'web.forms.App.69',
-                                    message: '원장에서 읽은 항목이 여기에 표시됩니다.',
-                                  },
-                                )}
-                              </p>
-                            </div>
-                          )}
-                          <p className="overview-note">
+                            )}
+                          </Show>
+                          <p class="overview-note">
                             <Icon name="info" />
                             {_(
                               /* i18n */ {
@@ -1408,76 +1472,76 @@ export function App() {
                             )}
                           </p>
                         </aside>
-                        <div className="accounts-ledger">
-                          <div className="accounts-ledger__heading">
+                        <div class="accounts-ledger">
+                          <div class="accounts-ledger__heading">
                             <h4>
                               {_(/* i18n */ { id: 'web.forms.App.72', message: '전체 항목 ' })}
-                              <span>{visibleAccounts.length}</span>
+                              <span>{visibleAccounts().length}</span>
                             </h4>
-                            <label className="app-check">
+                            <label class="app-check">
                               <input
                                 type="checkbox"
-                                checked={subaccounts}
-                                onChange={(event) => setSubaccounts(event.target.checked)}
+                                checked={subaccounts()}
+                                onChange={(event) => setSubaccounts(event.currentTarget.checked)}
                               />
                               {_(/* i18n */ { id: 'web.forms.App.73', message: '하위 항목 포함' })}
                             </label>
                           </div>
-                          <div className="list-toolbar account-search">
-                            <span className="search-glyph">
+                          <div class="list-toolbar account-search">
+                            <span class="search-glyph">
                               <Icon name="search" />
                             </span>
                             <Field
                               label={_(/* i18n */ { id: 'web.forms.App.74', message: '항목 검색' })}
                               type="search"
-                              maxLength={200}
+                              maxlength={200}
                               placeholder={_(
                                 /* i18n */ {
                                   id: 'web.forms.App.75',
                                   message: '항목 이름이나 경로 검색',
                                 },
                               )}
-                              value={accountQuery}
-                              onChange={(event) => setAccountQuery(event.target.value)}
+                              value={accountQuery()}
+                              onInput={(event) => setAccountQuery(event.currentTarget.value)}
                             />
                           </div>
-                          {[...groups].map(([name, group]) => (
-                            <section
-                              className="account-group"
-                              key={name}
-                              aria-label={`${name} ${accountGroupNoun(name)}`}
-                            >
-                              <div className="account-group__heading">
-                                <h5>{name}</h5>
-                                <span>
-                                  {group.length}
-                                  {_(/* i18n */ { id: 'web.forms.App.76', message: '개 ' })}
-                                  {accountGroupNoun(name)}
-                                </span>
-                              </div>
-                              {group.map((account) => (
-                                <div
-                                  key={account.id}
-                                  className="app-account-branch"
-                                  style={
-                                    {
-                                      '--account-indent': `${Math.min(account.depth - 1, 5) * 10}px`,
-                                    } as React.CSSProperties
-                                  }
-                                >
-                                  <AccountRow
-                                    name={account.name}
-                                    path={account.fullName}
-                                    balances={account.balances}
-                                    count={account.transactionCount}
-                                    selected={featured?.id === account.id}
-                                    onClick={() => setSelectedAccount(account.id)}
-                                  />
+                          <For each={groups()} keyed={(group) => group.name}>
+                            {(group) => (
+                              <section
+                                class="account-group"
+                                aria-label={`${group().name} ${accountGroupNoun(group().name)}`}
+                              >
+                                <div class="account-group__heading">
+                                  <h5>{group().name}</h5>
+                                  <span>
+                                    {group().accounts.length}
+                                    {_(/* i18n */ { id: 'web.forms.App.76', message: '개 ' })}
+                                    {accountGroupNoun(group().name)}
+                                  </span>
                                 </div>
-                              ))}
-                            </section>
-                          ))}
-                          {!accounts.loading && !accounts.error && !visibleAccounts.length && (
+                                <For each={group().accounts} keyed={(account) => account.id}>
+                                  {(account) => (
+                                    <div
+                                      class="app-account-branch"
+                                      style={{
+                                        '--account-indent': `${Math.min(account().depth - 1, 5) * 10}px`,
+                                      }}
+                                    >
+                                      <AccountRow
+                                        name={account().name}
+                                        path={account().fullName}
+                                        balances={account().balances}
+                                        count={account().transactionCount}
+                                        selected={featured()?.id === account().id}
+                                        onClick={() => setSelectedAccount(account().id)}
+                                      />
+                                    </div>
+                                  )}
+                                </For>
+                              </section>
+                            )}
+                          </For>
+                          {!accounts.loading && !accounts.error && !visibleAccounts().length && (
                             <Empty
                               title={_(
                                 /* i18n */ {
@@ -1487,15 +1551,15 @@ export function App() {
                               )}
                             />
                           )}
-                          {moreButton(accounts)}
+                          <MoreButton {...accounts} />
                         </div>
                       </div>
                     </>
                   )}
-                  {screen === 'transactions' && (
+                  {screen() === 'transactions' && (
                     <>
                       <form
-                        className="app-filters"
+                        class="app-filters"
                         onSubmit={(event) => {
                           event.preventDefault();
                           transactions.restart();
@@ -1504,53 +1568,57 @@ export function App() {
                         <Field
                           label={_(/* i18n */ { id: 'web.forms.App.78', message: '거래 검색' })}
                           type="search"
-                          value={query}
-                          maxLength={200}
+                          value={query()}
+                          maxlength={200}
                           placeholder={_(
                             /* i18n */ { id: 'web.forms.App.79', message: '내용·항목·태그 검색' },
                           )}
-                          onChange={(event) => setQuery(event.target.value)}
+                          onInput={(event) => setQuery(event.currentTarget.value)}
                         />
-                        <label className="field">
+                        <label class="field">
                           {_(/* i18n */ { id: 'web.forms.App.80', message: '항목' })}
                           <select
-                            value={accountId}
                             onChange={(event) => {
-                              setAccountId(event.target.value);
+                              setAccountId(event.currentTarget.value);
                               setSelectedTransaction('');
                             }}
                           >
-                            <option value="">
+                            <option value="" selected={!accountId()}>
                               {_(/* i18n */ { id: 'web.forms.App.81', message: '전체 항목' })}
                             </option>
-                            {visibleAccounts.map((account) => (
-                              <option key={account.id} value={account.id}>
-                                {account.fullName}
-                              </option>
-                            ))}
+                            <For each={visibleAccounts()} keyed={(account) => account.id}>
+                              {(account) => (
+                                <option
+                                  value={account().id}
+                                  selected={account().id === accountId()}
+                                >
+                                  {account().fullName}
+                                </option>
+                              )}
+                            </For>
                           </select>
                         </label>
                         <Field
                           label={_(/* i18n */ { id: 'web.forms.App.82', message: '태그 키' })}
-                          value={tagKey}
-                          onChange={(event) => setTagKey(event.target.value)}
+                          value={tagKey()}
+                          onInput={(event) => setTagKey(event.currentTarget.value)}
                           placeholder={_(
                             /* i18n */ { id: 'web.forms.App.83', message: '예: project' },
                           )}
                         />
                         <Field
                           label={_(/* i18n */ { id: 'web.forms.App.84', message: '태그 값' })}
-                          value={tagValue}
-                          onChange={(event) => setTagValue(event.target.value)}
+                          value={tagValue()}
+                          onInput={(event) => setTagValue(event.currentTarget.value)}
                           placeholder={_(
                             /* i18n */ { id: 'web.forms.App.85', message: '정확한 값' },
                           )}
                         />
-                        <label className="app-check">
+                        <label class="app-check">
                           <input
                             type="checkbox"
-                            checked={subaccounts}
-                            onChange={(event) => setSubaccounts(event.target.checked)}
+                            checked={subaccounts()}
+                            onChange={(event) => setSubaccounts(event.currentTarget.checked)}
                           />
                           {_(/* i18n */ { id: 'web.forms.App.86', message: '하위 항목 거래 포함' })}
                         </label>
@@ -1566,103 +1634,118 @@ export function App() {
                           {_(/* i18n */ { id: 'web.forms.App.87', message: '필터 지우기' })}
                         </Button>
                       </form>
-                      {transactions.meta && (
-                        <PeriodBalances
-                          detail={transactions.meta}
-                          from={from}
-                          to={to}
-                          includeSubaccounts={subaccounts}
-                        />
-                      )}
-                      <RemoteStatus {...transactions} count={transactions.rows?.length ?? 0} />
-                      {(transactions.rows ?? []).map((transaction) => (
-                        <div key={transaction.id}>
-                          <TransactionRow
-                            date={transaction.date}
-                            description={transaction.description}
-                            account={transaction.postings
-                              .map((posting) => posting.accountName)
-                              .join(' → ')}
-                            amount={transaction.postings[0].amount}
-                            status={
-                              transaction.status.toLowerCase() as 'unmarked' | 'pending' | 'cleared'
-                            }
-                            selected={selectedTransaction === transaction.id}
-                            onClick={() =>
-                              setSelectedTransaction(
-                                selectedTransaction === transaction.id ? '' : transaction.id,
-                              )
-                            }
+                      <Show when={transactions.meta}>
+                        {(detail) => (
+                          <PeriodBalances
+                            detail={detail()}
+                            from={from()}
+                            to={to()}
+                            includeSubaccounts={subaccounts()}
                           />
-                          {selectedTransaction === transaction.id && (
-                            <div className="transaction-detail">
-                              <div className="app-detail-heading">
-                                <span className="eyebrow">
-                                  {_(
-                                    /* i18n */ {
-                                      id: 'web.forms.App.88',
-                                      message: '항목별 내역 · ',
-                                    },
-                                  )}
-                                  {transaction.postings.length}
-                                  {_(/* i18n */ { id: 'web.forms.App.89', message: '개' })}
-                                </span>
-                                <Button
-                                  variant="secondary"
-                                  disabled={saving || Boolean(pending)}
-                                  onClick={() => copyTransaction(transaction)}
-                                >
-                                  {_(/* i18n */ { id: 'web.forms.App.90', message: '거래 복사 ' })}
-                                  <Icon name="plus" />
-                                </Button>
-                              </div>
-                              {transaction.postings.map((posting, i) => (
-                                <div className="detail-posting" key={i}>
-                                  <span>
-                                    {posting.accountName}
-                                    {posting.memo && <small>{posting.memo}</small>}
+                        )}
+                      </Show>
+                      <RemoteStatus {...transactions} count={transactions.rows?.length ?? 0} />
+                      <For each={transactions.rows ?? []} keyed={(transaction) => transaction.id}>
+                        {(transaction) => (
+                          <div>
+                            <TransactionRow
+                              date={transaction().date}
+                              description={transaction().description}
+                              account={transaction()
+                                .postings.map((posting) => posting.accountName)
+                                .join(' → ')}
+                              amount={transaction().postings[0].amount}
+                              status={
+                                transaction().status.toLowerCase() as
+                                  | 'unmarked'
+                                  | 'pending'
+                                  | 'cleared'
+                              }
+                              selected={selectedTransaction() === transaction().id}
+                              onClick={() =>
+                                setSelectedTransaction(
+                                  selectedTransaction() === transaction().id
+                                    ? ''
+                                    : transaction().id,
+                                )
+                              }
+                            />
+                            {selectedTransaction() === transaction().id && (
+                              <div class="transaction-detail">
+                                <div class="app-detail-heading">
+                                  <span class="eyebrow">
+                                    {_(
+                                      /* i18n */ {
+                                        id: 'web.forms.App.88',
+                                        message: '항목별 내역 · ',
+                                      },
+                                    )}
+                                    {transaction().postings.length}
+                                    {_(/* i18n */ { id: 'web.forms.App.89', message: '개' })}
                                   </span>
-                                  <Money {...posting.amount} />
+                                  <Button
+                                    variant="secondary"
+                                    disabled={saving() || Boolean(pending())}
+                                    onClick={() => copyTransaction(transaction())}
+                                  >
+                                    {_(
+                                      /* i18n */ { id: 'web.forms.App.90', message: '거래 복사 ' },
+                                    )}
+                                    <Icon name="plus" />
+                                  </Button>
                                 </div>
-                              ))}
-                              <div className="detail-tags">
-                                {transaction.tags.map((tag) => (
-                                  <Badge key={tag.key}>
-                                    {tag.key}: {tag.value}
-                                  </Badge>
-                                ))}
-                                <span>
-                                  {_(/* i18n */ { id: 'web.forms.App.91', message: '출처: ' })}
-                                  {transaction.source}
-                                  {transaction.code
-                                    ? _(
-                                        /* i18n */ {
-                                          id: 'web.forms.App.92',
-                                          message: ' · 참고 번호: {v0}',
-                                          values: { v0: transaction.code },
-                                        },
-                                      )
-                                    : ''}
-                                  {transaction.createdAt
-                                    ? _(
-                                        /* i18n */ {
-                                          id: 'web.forms.App.93',
-                                          message: ' · 생성: {v0}',
-                                          values: { v0: transaction.createdAt },
-                                        },
-                                      )
-                                    : ''}
-                                </span>
+                                <For each={transaction().postings} keyed={false}>
+                                  {(posting) => (
+                                    <div class="detail-posting">
+                                      <span>
+                                        {posting().accountName}
+                                        {posting().memo && <small>{posting().memo}</small>}
+                                      </span>
+                                      <Money {...posting().amount} />
+                                    </div>
+                                  )}
+                                </For>
+                                <div class="detail-tags">
+                                  <For each={transaction().tags}>
+                                    {(tag) => (
+                                      <Badge>
+                                        {tag.key}: {tag.value}
+                                      </Badge>
+                                    )}
+                                  </For>
+                                  <span>
+                                    {_(/* i18n */ { id: 'web.forms.App.91', message: '출처: ' })}
+                                    {transaction().source}
+                                    {transaction().code
+                                      ? _(
+                                          /* i18n */ {
+                                            id: 'web.forms.App.92',
+                                            message: ' · 참고 번호: {v0}',
+                                            values: { v0: transaction().code },
+                                          },
+                                        )
+                                      : ''}
+                                    {transaction().createdAt
+                                      ? _(
+                                          /* i18n */ {
+                                            id: 'web.forms.App.93',
+                                            message: ' · 생성: {v0}',
+                                            values: { v0: transaction().createdAt },
+                                          },
+                                        )
+                                      : ''}
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                            )}
+                          </div>
+                        )}
+                      </For>
                       {!transactions.loading &&
                         !transactions.error &&
                         !transactions.rows?.length && <Empty />}
-                      {moreButton(transactions)}
-                      <p className="list-footnote">
+                      <MoreButton {...transactions} />
+                      <p class="list-footnote">
                         {_(
                           /* i18n */ {
                             id: 'web.forms.App.94',
@@ -1673,10 +1756,10 @@ export function App() {
                       </p>
                     </>
                   )}
-                  {screen === 'entry' && (
+                  {screen() === 'entry' && (
                     <form
-                      noValidate
-                      className="entry-form"
+                      novalidate
+                      class="entry-form"
                       onSubmit={submitEntry}
                       onKeyDown={(event) => {
                         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -1685,8 +1768,8 @@ export function App() {
                         }
                       }}
                     >
-                      <div id="entry-error-summary" tabIndex={-1}>
-                        {Object.keys(entryErrors).length > 0 && (
+                      <div id="entry-error-summary" tabindex={-1}>
+                        {Object.keys(entryErrors()).length > 0 && (
                           <Notice
                             tone="danger"
                             title={_(
@@ -1696,17 +1779,17 @@ export function App() {
                               },
                             )}
                           >
-                            {Object.values(entryErrors).map(localMessage).join(' · ')}
+                            {Object.values(entryErrors()).map(localMessage).join(' · ')}
                           </Notice>
                         )}
                       </div>
-                      {saveMessage && (
+                      {saveMessage() && (
                         <Notice
-                          tone={saveSuccess ? 'success' : pending ? 'warning' : 'danger'}
+                          tone={saveSuccess() ? 'success' : pending() ? 'warning' : 'danger'}
                           title={
-                            saveSuccess
+                            saveSuccess()
                               ? _(/* i18n */ { id: 'web.forms.App.96', message: '저장 완료' })
-                              : pending
+                              : pending()
                                 ? _(
                                     /* i18n */ {
                                       id: 'web.forms.App.97',
@@ -1721,12 +1804,14 @@ export function App() {
                                   )
                           }
                         >
-                          {localMessage(saveMessage)}
-                          {saveTransportError && <> {displayError(saveTransportError)}</>}
+                          {localMessage(saveMessage())}
+                          <Show when={saveTransportError()}>
+                            {(error) => <> {displayError(error())}</>}
+                          </Show>
                         </Notice>
                       )}
-                      {pending && (
-                        <p className="form-help">
+                      {pending() && (
+                        <p class="form-help">
                           {_(
                             /* i18n */ {
                               id: 'web.forms.App.99',
@@ -1736,42 +1821,49 @@ export function App() {
                           )}
                         </p>
                       )}
-                      <fieldset disabled={saving || Boolean(pending)} className="app-fieldset">
-                        <div className="entry-basics">
+                      <fieldset disabled={saving() || Boolean(pending())} class="app-fieldset">
+                        <div class="entry-basics">
                           <Field
                             id="entry-date"
-                            error={entryErrors.date ? localMessage(entryErrors.date) : undefined}
+                            error={
+                              entryErrors().date ? localMessage(entryErrors().date) : undefined
+                            }
                             label={_(/* i18n */ { id: 'web.forms.App.100', message: '날짜' })}
                             type="date"
-                            value={entry.date}
-                            onChange={(event) =>
-                              updateEntry((old) => ({ ...old, date: event.target.value }))
+                            value={entry().date}
+                            onInput={(event) =>
+                              updateEntry((old) => ({ ...old, date: event.currentTarget.value }))
                             }
                             required
                           />
                           <Field
                             id="entry-description"
                             error={
-                              entryErrors.description
-                                ? localMessage(entryErrors.description)
+                              entryErrors().description
+                                ? localMessage(entryErrors().description)
                                 : undefined
                             }
                             label={_(/* i18n */ { id: 'web.forms.App.101', message: '내용' })}
-                            value={entry.description}
-                            onChange={(event) =>
-                              updateEntry((old) => ({ ...old, description: event.target.value }))
+                            value={entry().description}
+                            onInput={(event) =>
+                              updateEntry((old) => ({
+                                ...old,
+                                description: event.currentTarget.value,
+                              }))
                             }
-                            maxLength={512}
+                            maxlength={512}
                             required
                             placeholder={_(
                               /* i18n */ { id: 'web.forms.App.102', message: '어떤 거래였나요?' },
                             )}
                           />
                         </div>
-                        <div className="app-entry-extra">
+                        <div class="app-entry-extra">
                           <Field
                             id="entry-code"
-                            error={entryErrors.code ? localMessage(entryErrors.code) : undefined}
+                            error={
+                              entryErrors().code ? localMessage(entryErrors().code) : undefined
+                            }
                             label={_(
                               /* i18n */ { id: 'web.forms.App.103', message: '참고 번호 (선택)' },
                             )}
@@ -1782,17 +1874,17 @@ export function App() {
                                   '영수증 번호나 주문 번호처럼 거래를 찾을 때 참고할 번호입니다. 없어도 됩니다.',
                               },
                             )}
-                            maxLength={64}
-                            value={entry.code}
-                            onChange={(event) =>
-                              updateEntry((old) => ({ ...old, code: event.target.value }))
+                            maxlength={64}
+                            value={entry().code}
+                            onInput={(event) =>
+                              updateEntry((old) => ({ ...old, code: event.currentTarget.value }))
                             }
                           />
                           <Field
                             id="entry-clientReference"
                             error={
-                              entryErrors.clientReference
-                                ? localMessage(entryErrors.clientReference)
+                              entryErrors().clientReference
+                                ? localMessage(entryErrors().clientReference)
                                 : undefined
                             }
                             label={_(
@@ -1808,22 +1900,22 @@ export function App() {
                                   '다른 서비스와 연결할 때 사용하는 별도 식별자입니다. 직접 입력하는 거래에서는 비워 두어도 됩니다.',
                               },
                             )}
-                            maxLength={128}
-                            value={entry.clientReference}
-                            onChange={(event) =>
+                            maxlength={128}
+                            value={entry().clientReference}
+                            onInput={(event) =>
                               updateEntry((old) => ({
                                 ...old,
-                                clientReference: event.target.value,
+                                clientReference: event.currentTarget.value,
                               }))
                             }
                           />
                         </div>
-                        <label className="field">
+                        <label class="field">
                           {_(/* i18n */ { id: 'web.forms.App.107', message: '거래 종류' })}
                           <select
-                            value={entryMode}
+                            value={entryMode()}
                             onChange={(event) => {
-                              setEntryMode(event.target.value as 'normal' | 'trade');
+                              setEntryMode(event.currentTarget.value as 'normal' | 'trade');
                               setEntryErrors({});
                             }}
                           >
@@ -1836,33 +1928,33 @@ export function App() {
                           </select>
                         </label>
                         <datalist id="ledger-account-options">
-                          {visibleAccounts.map((account) => (
-                            <option value={account.fullName} key={account.id} />
-                          ))}
+                          <For each={visibleAccounts()} keyed={(account) => account.id}>
+                            {(account) => <option value={account().fullName} />}
+                          </For>
                         </datalist>
-                        {entryMode === 'trade' ? (
+                        {entryMode() === 'trade' ? (
                           <TradeFields
-                            value={trade}
+                            value={trade()}
                             onChange={(next) => {
                               setTrade(next);
                               setEntryErrors({});
                               setSaveMessage('');
                             }}
-                            customValues={assetUnits.values}
+                            customValues={assetUnits.values()}
                             onCommit={assetUnits.remember}
                           />
                         ) : (
                           <>
-                            <div className="form-divider">
+                            <div class="form-divider">
                               <h4>
                                 {_(/* i18n */ { id: 'web.forms.App.110', message: '항목별 내역' })}
                               </h4>
                               <Badge>
-                                {entry.postings.length}
+                                {entry().postings.length}
                                 {_(/* i18n */ { id: 'web.forms.App.111', message: '개' })}
                               </Badge>
                             </div>
-                            <p className="form-help">
+                            <p class="form-help">
                               {_(
                                 /* i18n */ {
                                   id: 'web.forms.App.112',
@@ -1871,7 +1963,7 @@ export function App() {
                                 },
                               )}
                             </p>
-                            <p id="entry-asset-unit-help" className="form-help asset-unit-help">
+                            <p id="entry-asset-unit-help" class="form-help asset-unit-help">
                               {_(
                                 /* i18n */ {
                                   id: 'web.forms.App.113',
@@ -1880,211 +1972,106 @@ export function App() {
                                 },
                               )}
                             </p>
-                            {entry.postings.map((posting, i) => (
-                              <section
-                                className="app-posting"
-                                key={i}
-                                aria-label={_(
-                                  /* i18n */ {
-                                    id: 'web.forms.App.114',
-                                    message: '내역 {v0}',
-                                    values: { v0: i + 1 },
-                                  },
-                                )}
-                              >
-                                <div className="app-posting-title">
-                                  <strong>
-                                    {_(/* i18n */ { id: 'web.forms.App.115', message: '내역 ' })}
-                                    {i + 1}
-                                  </strong>
-                                  <Button
-                                    variant="quiet"
-                                    disabled={entry.postings.length <= 2}
-                                    onClick={() =>
-                                      updateEntry((old) => ({
-                                        ...old,
-                                        postings: old.postings.filter((_, index) => index !== i),
-                                      }))
-                                    }
-                                    aria-label={_(
-                                      /* i18n */ {
-                                        id: 'web.forms.App.116',
-                                        message: '내역 {v0} 삭제',
-                                        values: { v0: i + 1 },
-                                      },
-                                    )}
-                                  >
-                                    {_(/* i18n */ { id: 'web.forms.App.117', message: '삭제' })}
-                                  </Button>
-                                </div>
-                                <div className="app-posting-fields">
-                                  <Field
-                                    id={`entry-postings[${i}].accountName`}
-                                    error={
-                                      entryErrors[`postings[${i}].accountName`]
-                                        ? localMessage(entryErrors[`postings[${i}].accountName`])
-                                        : undefined
-                                    }
-                                    label={_(
-                                      /* i18n */ { id: 'web.forms.App.118', message: '항목' },
-                                    )}
-                                    list="ledger-account-options"
-                                    value={posting.accountName}
-                                    required
-                                    onChange={(event) =>
-                                      updateEntry((old) => ({
-                                        ...old,
-                                        postings: old.postings.map((p, index) =>
-                                          index === i
-                                            ? { ...p, accountName: event.target.value }
-                                            : p,
-                                        ),
-                                      }))
-                                    }
-                                  />
-                                  <Field
-                                    id={`entry-postings[${i}].amount.value`}
-                                    error={
-                                      entryErrors[`postings[${i}].amount.value`]
-                                        ? localMessage(entryErrors[`postings[${i}].amount.value`])
-                                        : undefined
-                                    }
-                                    label={_(
-                                      /* i18n */ {
-                                        id: 'web.forms.App.119',
-                                        message: '금액 / 수량',
-                                      },
-                                    )}
-                                    inputMode="decimal"
-                                    autoComplete="off"
-                                    spellCheck={false}
-                                    value={posting.amount.value}
-                                    required
-                                    placeholder={_(
-                                      /* i18n */ {
-                                        id: 'web.forms.App.120',
-                                        message: '예: -6500.00',
-                                      },
-                                    )}
-                                    onChange={(event) =>
-                                      updateEntry((old) => ({
-                                        ...old,
-                                        postings: old.postings.map((p, index) =>
-                                          index === i
-                                            ? {
-                                                ...p,
-                                                amount: { ...p.amount, value: event.target.value },
-                                              }
-                                            : p,
-                                        ),
-                                      }))
-                                    }
-                                  />
-                                  <AssetUnitField
-                                    requestContext={entry}
-                                    customValues={assetUnits.values}
-                                    onCommit={assetUnits.remember}
-                                    aria-describedby="entry-asset-unit-help"
-                                    id={`entry-postings[${i}].amount.commodity`}
-                                    error={
-                                      entryErrors[`postings[${i}].amount.commodity`]
-                                        ? localMessage(
-                                            entryErrors[`postings[${i}].amount.commodity`],
-                                          )
-                                        : undefined
-                                    }
-                                    label={_(
-                                      /* i18n */ { id: 'web.forms.App.121', message: '자산' },
-                                    )}
-                                    value={posting.amount.commodity}
-                                    required
-                                    onValueChange={(commodity) =>
-                                      updateEntry((old) => ({
-                                        ...old,
-                                        postings: old.postings.map((p, index) =>
-                                          index === i
-                                            ? { ...p, amount: { ...p.amount, commodity } }
-                                            : p,
-                                        ),
-                                      }))
-                                    }
-                                    onChange={(event) =>
-                                      updateEntry((old) => ({
-                                        ...old,
-                                        postings: old.postings.map((p, index) =>
-                                          index === i
-                                            ? {
-                                                ...p,
-                                                amount: {
-                                                  ...p.amount,
-                                                  commodity: event.target.value,
-                                                },
-                                              }
-                                            : p,
-                                        ),
-                                      }))
-                                    }
-                                  />
-                                </div>
-                                {posting.cost && (
-                                  <div className="app-posting-fields">
-                                    <label className="field">
-                                      {_(
+                            <For each={entry().postings} keyed={false}>
+                              {(posting, i) => (
+                                <section
+                                  class="app-posting"
+                                  aria-label={_(
+                                    /* i18n */ {
+                                      id: 'web.forms.App.114',
+                                      message: '내역 {v0}',
+                                      values: { v0: i + 1 },
+                                    },
+                                  )}
+                                >
+                                  <div class="app-posting-title">
+                                    <strong>
+                                      {_(/* i18n */ { id: 'web.forms.App.115', message: '내역 ' })}
+                                      {i + 1}
+                                    </strong>
+                                    <Button
+                                      variant="quiet"
+                                      disabled={entry().postings.length <= 2}
+                                      onClick={() =>
+                                        updateEntry((old) => ({
+                                          ...old,
+                                          postings: old.postings.filter((_, index) => index !== i),
+                                        }))
+                                      }
+                                      aria-label={_(
                                         /* i18n */ {
-                                          id: 'web.forms.App.122',
-                                          message: '가격 방식',
+                                          id: 'web.forms.App.116',
+                                          message: '내역 {v0} 삭제',
+                                          values: { v0: i + 1 },
                                         },
                                       )}
-                                      <select
-                                        value={posting.cost.type}
-                                        onChange={(event) =>
-                                          updateEntry((old) => ({
-                                            ...old,
-                                            postings: old.postings.map((p, index) =>
-                                              index === i
-                                                ? {
-                                                    ...p,
-                                                    cost: {
-                                                      ...p.cost!,
-                                                      type: event.target.value as 'UNIT' | 'TOTAL',
-                                                    },
-                                                  }
-                                                : p,
-                                            ),
-                                          }))
-                                        }
-                                      >
-                                        <option value="UNIT">
-                                          {_(
-                                            /* i18n */ { id: 'web.forms.App.123', message: '단가' },
-                                          )}
-                                        </option>
-                                        <option value="TOTAL">
-                                          {_(
-                                            /* i18n */ { id: 'web.forms.App.124', message: '총액' },
-                                          )}
-                                        </option>
-                                      </select>
-                                    </label>
+                                    >
+                                      {_(/* i18n */ { id: 'web.forms.App.117', message: '삭제' })}
+                                    </Button>
+                                  </div>
+                                  <div class="app-posting-fields">
                                     <Field
+                                      id={`entry-postings[${i}].accountName`}
+                                      error={
+                                        entryErrors()[`postings[${i}].accountName`]
+                                          ? localMessage(
+                                              entryErrors()[`postings[${i}].accountName`],
+                                            )
+                                          : undefined
+                                      }
                                       label={_(
-                                        /* i18n */ { id: 'web.forms.App.125', message: '가격' },
+                                        /* i18n */ { id: 'web.forms.App.118', message: '항목' },
                                       )}
-                                      value={posting.cost.amount.value}
-                                      inputMode="decimal"
-                                      onChange={(event) =>
+                                      list="ledger-account-options"
+                                      value={posting().accountName}
+                                      required
+                                      onInput={(event) =>
+                                        updateEntry((old) => ({
+                                          ...old,
+                                          postings: old.postings.map((p, index) =>
+                                            index === i
+                                              ? { ...p, accountName: event.currentTarget.value }
+                                              : p,
+                                          ),
+                                        }))
+                                      }
+                                    />
+                                    <Field
+                                      id={`entry-postings[${i}].amount.value`}
+                                      error={
+                                        entryErrors()[`postings[${i}].amount.value`]
+                                          ? localMessage(
+                                              entryErrors()[`postings[${i}].amount.value`],
+                                            )
+                                          : undefined
+                                      }
+                                      label={_(
+                                        /* i18n */ {
+                                          id: 'web.forms.App.119',
+                                          message: '금액 / 수량',
+                                        },
+                                      )}
+                                      inputmode="decimal"
+                                      autocomplete="off"
+                                      spellcheck="false"
+                                      value={posting().amount.value}
+                                      required
+                                      placeholder={_(
+                                        /* i18n */ {
+                                          id: 'web.forms.App.120',
+                                          message: '예: -6500.00',
+                                        },
+                                      )}
+                                      onInput={(event) =>
                                         updateEntry((old) => ({
                                           ...old,
                                           postings: old.postings.map((p, index) =>
                                             index === i
                                               ? {
                                                   ...p,
-                                                  cost: {
-                                                    ...p.cost!,
-                                                    amount: {
-                                                      ...p.cost!.amount,
-                                                      value: event.target.value,
-                                                    },
+                                                  amount: {
+                                                    ...p.amount,
+                                                    value: event.currentTarget.value,
                                                   },
                                                 }
                                               : p,
@@ -2093,45 +2080,43 @@ export function App() {
                                       }
                                     />
                                     <AssetUnitField
-                                      requestContext={entry}
-                                      label={_(
-                                        /* i18n */ {
-                                          id: 'web.forms.App.126',
-                                          message: '가격 통화',
-                                        },
-                                      )}
-                                      value={posting.cost.amount.commodity}
-                                      customValues={assetUnits.values}
+                                      requestContext={entry()}
+                                      customValues={assetUnits.values()}
                                       onCommit={assetUnits.remember}
+                                      aria-describedby="entry-asset-unit-help"
+                                      id={`entry-postings[${i}].amount.commodity`}
+                                      error={
+                                        entryErrors()[`postings[${i}].amount.commodity`]
+                                          ? localMessage(
+                                              entryErrors()[`postings[${i}].amount.commodity`],
+                                            )
+                                          : undefined
+                                      }
+                                      label={_(
+                                        /* i18n */ { id: 'web.forms.App.121', message: '자산' },
+                                      )}
+                                      value={posting().amount.commodity}
+                                      required
                                       onValueChange={(commodity) =>
                                         updateEntry((old) => ({
                                           ...old,
                                           postings: old.postings.map((p, index) =>
                                             index === i
-                                              ? {
-                                                  ...p,
-                                                  cost: {
-                                                    ...p.cost!,
-                                                    amount: { ...p.cost!.amount, commodity },
-                                                  },
-                                                }
+                                              ? { ...p, amount: { ...p.amount, commodity } }
                                               : p,
                                           ),
                                         }))
                                       }
-                                      onChange={(event) =>
+                                      onInput={(event) =>
                                         updateEntry((old) => ({
                                           ...old,
                                           postings: old.postings.map((p, index) =>
                                             index === i
                                               ? {
                                                   ...p,
-                                                  cost: {
-                                                    ...p.cost!,
-                                                    amount: {
-                                                      ...p.cost!.amount,
-                                                      commodity: event.target.value,
-                                                    },
+                                                  amount: {
+                                                    ...p.amount,
+                                                    commodity: event.currentTarget.value,
                                                   },
                                                 }
                                               : p,
@@ -2140,36 +2125,163 @@ export function App() {
                                       }
                                     />
                                   </div>
-                                )}
-                                <Field
-                                  id={`entry-postings[${i}].memo`}
-                                  error={
-                                    entryErrors[`postings[${i}].memo`]
-                                      ? localMessage(entryErrors[`postings[${i}].memo`])
-                                      : undefined
-                                  }
-                                  label={_(
-                                    /* i18n */ {
-                                      id: 'web.forms.App.127',
-                                      message: '내역 메모 (선택)',
-                                    },
-                                  )}
-                                  maxLength={1000}
-                                  value={posting.memo}
-                                  onChange={(event) =>
-                                    updateEntry((old) => ({
-                                      ...old,
-                                      postings: old.postings.map((p, index) =>
-                                        index === i ? { ...p, memo: event.target.value } : p,
-                                      ),
-                                    }))
-                                  }
-                                />
-                              </section>
-                            ))}
+                                  <Show when={posting().cost}>
+                                    {(cost) => (
+                                      <div class="app-posting-fields">
+                                        <label class="field">
+                                          {_(
+                                            /* i18n */ {
+                                              id: 'web.forms.App.122',
+                                              message: '가격 방식',
+                                            },
+                                          )}
+                                          <select
+                                            value={cost().type}
+                                            onChange={(event) =>
+                                              updateEntry((old) => ({
+                                                ...old,
+                                                postings: old.postings.map((p, index) =>
+                                                  index === i
+                                                    ? {
+                                                        ...p,
+                                                        cost: {
+                                                          ...p.cost!,
+                                                          type: event.currentTarget.value as
+                                                            | 'UNIT'
+                                                            | 'TOTAL',
+                                                        },
+                                                      }
+                                                    : p,
+                                                ),
+                                              }))
+                                            }
+                                          >
+                                            <option value="UNIT">
+                                              {_(
+                                                /* i18n */ {
+                                                  id: 'web.forms.App.123',
+                                                  message: '단가',
+                                                },
+                                              )}
+                                            </option>
+                                            <option value="TOTAL">
+                                              {_(
+                                                /* i18n */ {
+                                                  id: 'web.forms.App.124',
+                                                  message: '총액',
+                                                },
+                                              )}
+                                            </option>
+                                          </select>
+                                        </label>
+                                        <Field
+                                          label={_(
+                                            /* i18n */ { id: 'web.forms.App.125', message: '가격' },
+                                          )}
+                                          value={cost().amount.value}
+                                          inputmode="decimal"
+                                          onInput={(event) =>
+                                            updateEntry((old) => ({
+                                              ...old,
+                                              postings: old.postings.map((p, index) =>
+                                                index === i
+                                                  ? {
+                                                      ...p,
+                                                      cost: {
+                                                        ...p.cost!,
+                                                        amount: {
+                                                          ...p.cost!.amount,
+                                                          value: event.currentTarget.value,
+                                                        },
+                                                      },
+                                                    }
+                                                  : p,
+                                              ),
+                                            }))
+                                          }
+                                        />
+                                        <AssetUnitField
+                                          requestContext={entry()}
+                                          label={_(
+                                            /* i18n */ {
+                                              id: 'web.forms.App.126',
+                                              message: '가격 통화',
+                                            },
+                                          )}
+                                          value={cost().amount.commodity}
+                                          customValues={assetUnits.values()}
+                                          onCommit={assetUnits.remember}
+                                          onValueChange={(commodity) =>
+                                            updateEntry((old) => ({
+                                              ...old,
+                                              postings: old.postings.map((p, index) =>
+                                                index === i
+                                                  ? {
+                                                      ...p,
+                                                      cost: {
+                                                        ...p.cost!,
+                                                        amount: { ...p.cost!.amount, commodity },
+                                                      },
+                                                    }
+                                                  : p,
+                                              ),
+                                            }))
+                                          }
+                                          onInput={(event) =>
+                                            updateEntry((old) => ({
+                                              ...old,
+                                              postings: old.postings.map((p, index) =>
+                                                index === i
+                                                  ? {
+                                                      ...p,
+                                                      cost: {
+                                                        ...p.cost!,
+                                                        amount: {
+                                                          ...p.cost!.amount,
+                                                          commodity: event.currentTarget.value,
+                                                        },
+                                                      },
+                                                    }
+                                                  : p,
+                                              ),
+                                            }))
+                                          }
+                                        />
+                                      </div>
+                                    )}
+                                  </Show>
+                                  <Field
+                                    id={`entry-postings[${i}].memo`}
+                                    error={
+                                      entryErrors()[`postings[${i}].memo`]
+                                        ? localMessage(entryErrors()[`postings[${i}].memo`])
+                                        : undefined
+                                    }
+                                    label={_(
+                                      /* i18n */ {
+                                        id: 'web.forms.App.127',
+                                        message: '내역 메모 (선택)',
+                                      },
+                                    )}
+                                    maxlength={1000}
+                                    value={posting().memo}
+                                    onInput={(event) =>
+                                      updateEntry((old) => ({
+                                        ...old,
+                                        postings: old.postings.map((p, index) =>
+                                          index === i
+                                            ? { ...p, memo: event.currentTarget.value }
+                                            : p,
+                                        ),
+                                      }))
+                                    }
+                                  />
+                                </section>
+                              )}
+                            </For>
                             <Button
                               variant="secondary"
-                              className="app-add"
+                              class="app-add"
                               onClick={() =>
                                 updateEntry((old) => ({
                                   ...old,
@@ -2191,12 +2303,12 @@ export function App() {
                               {_(/* i18n */ { id: 'web.forms.App.128', message: '내역 추가' })}
                             </Button>
                             <div
-                              className={`balance-check ${balanced ? 'is-balanced' : ''}`}
+                              class={`balance-check ${draft().balanced ? 'is-balanced' : ''}`}
                               role="status"
                             >
-                              <Icon name={balanced ? 'check' : 'alert'} />
+                              <Icon name={draft().balanced ? 'check' : 'alert'} />
                               <div>
-                                {balanced
+                                {draft().balanced
                                   ? _(
                                       /* i18n */ {
                                         id: 'web.forms.App.129',
@@ -2209,27 +2321,29 @@ export function App() {
                                         message: '입력한 금액의 합계를 확인해 주세요.',
                                       },
                                     )}
-                                {[...entrySums].map(([unit, sum]) => (
-                                  <span className="app-balance-sum" key={unit}>
-                                    <Money
-                                      commodity={
-                                        unit ||
-                                        _(
-                                          /* i18n */ {
-                                            id: 'web.forms.App.131',
-                                            message: '자산 미입력',
-                                          },
-                                        )
-                                      }
-                                      value={sum}
-                                    />
-                                  </span>
-                                ))}
+                                <For each={draft().sums} keyed={(sum) => sum.commodity}>
+                                  {(sum) => (
+                                    <span class="app-balance-sum">
+                                      <Money
+                                        commodity={
+                                          sum().commodity ||
+                                          _(
+                                            /* i18n */ {
+                                              id: 'web.forms.App.131',
+                                              message: '자산 미입력',
+                                            },
+                                          )
+                                        }
+                                        value={sum().value}
+                                      />
+                                    </span>
+                                  )}
+                                </For>
                               </div>
                             </div>
                           </>
                         )}
-                        <div className="form-divider">
+                        <div class="form-divider">
                           <h4>{_(/* i18n */ { id: 'web.forms.App.132', message: '태그' })}</h4>
                           <Button
                             variant="quiet"
@@ -2244,80 +2358,82 @@ export function App() {
                             {_(/* i18n */ { id: 'web.forms.App.133', message: '태그 추가' })}
                           </Button>
                         </div>
-                        {entry.tags.map((tag, i) => (
-                          <div className="app-tag-entry" key={i}>
-                            <Field
-                              id={`entry-tags[${i}].key`}
-                              error={
-                                entryErrors[`tags[${i}].key`]
-                                  ? localMessage(entryErrors[`tags[${i}].key`])
-                                  : undefined
-                              }
-                              label={_(
-                                /* i18n */ {
-                                  id: 'web.forms.App.134',
-                                  message: '태그 {v0} 키',
-                                  values: { v0: i + 1 },
-                                },
-                              )}
-                              value={tag.key}
-                              onChange={(event) =>
-                                updateEntry((old) => ({
-                                  ...old,
-                                  tags: old.tags.map((t, index) =>
-                                    index === i ? { ...t, key: event.target.value } : t,
-                                  ),
-                                }))
-                              }
-                            />
-                            <Field
-                              id={`entry-tags[${i}].value`}
-                              error={
-                                entryErrors[`tags[${i}].value`]
-                                  ? localMessage(entryErrors[`tags[${i}].value`])
-                                  : undefined
-                              }
-                              label={_(
-                                /* i18n */ {
-                                  id: 'web.forms.App.135',
-                                  message: '태그 {v0} 값',
-                                  values: { v0: i + 1 },
-                                },
-                              )}
-                              value={tag.value}
-                              onChange={(event) =>
-                                updateEntry((old) => ({
-                                  ...old,
-                                  tags: old.tags.map((t, index) =>
-                                    index === i ? { ...t, value: event.target.value } : t,
-                                  ),
-                                }))
-                              }
-                            />
-                            <Button
-                              variant="quiet"
-                              aria-label={_(
-                                /* i18n */ {
-                                  id: 'web.forms.App.136',
-                                  message: '태그 {v0} 삭제',
-                                  values: { v0: i + 1 },
-                                },
-                              )}
-                              onClick={() =>
-                                updateEntry((old) => ({
-                                  ...old,
-                                  tags: old.tags.filter((_, index) => index !== i),
-                                }))
-                              }
-                            >
-                              {_(/* i18n */ { id: 'web.forms.App.137', message: '삭제' })}
-                            </Button>
-                          </div>
-                        ))}
+                        <For each={entry().tags} keyed={false}>
+                          {(tag, i) => (
+                            <div class="app-tag-entry">
+                              <Field
+                                id={`entry-tags[${i}].key`}
+                                error={
+                                  entryErrors()[`tags[${i}].key`]
+                                    ? localMessage(entryErrors()[`tags[${i}].key`])
+                                    : undefined
+                                }
+                                label={_(
+                                  /* i18n */ {
+                                    id: 'web.forms.App.134',
+                                    message: '태그 {v0} 키',
+                                    values: { v0: i + 1 },
+                                  },
+                                )}
+                                value={tag().key}
+                                onInput={(event) =>
+                                  updateEntry((old) => ({
+                                    ...old,
+                                    tags: old.tags.map((t, index) =>
+                                      index === i ? { ...t, key: event.currentTarget.value } : t,
+                                    ),
+                                  }))
+                                }
+                              />
+                              <Field
+                                id={`entry-tags[${i}].value`}
+                                error={
+                                  entryErrors()[`tags[${i}].value`]
+                                    ? localMessage(entryErrors()[`tags[${i}].value`])
+                                    : undefined
+                                }
+                                label={_(
+                                  /* i18n */ {
+                                    id: 'web.forms.App.135',
+                                    message: '태그 {v0} 값',
+                                    values: { v0: i + 1 },
+                                  },
+                                )}
+                                value={tag().value}
+                                onInput={(event) =>
+                                  updateEntry((old) => ({
+                                    ...old,
+                                    tags: old.tags.map((t, index) =>
+                                      index === i ? { ...t, value: event.currentTarget.value } : t,
+                                    ),
+                                  }))
+                                }
+                              />
+                              <Button
+                                variant="quiet"
+                                aria-label={_(
+                                  /* i18n */ {
+                                    id: 'web.forms.App.136',
+                                    message: '태그 {v0} 삭제',
+                                    values: { v0: i + 1 },
+                                  },
+                                )}
+                                onClick={() =>
+                                  updateEntry((old) => ({
+                                    ...old,
+                                    tags: old.tags.filter((_, index) => index !== i),
+                                  }))
+                                }
+                              >
+                                {_(/* i18n */ { id: 'web.forms.App.137', message: '삭제' })}
+                              </Button>
+                            </div>
+                          )}
+                        </For>
                       </fieldset>
-                      <div className="form-footer">
+                      <div class="form-footer">
                         <p>
-                          {pending
+                          {pending()
                             ? _(
                                 /* i18n */ {
                                   id: 'web.forms.App.138',
@@ -2340,10 +2456,10 @@ export function App() {
                             )}
                           </span>
                         </p>
-                        <Button type="submit" disabled={saving || connecting}>
-                          {saving
+                        <Button type="submit" disabled={saving() || connecting()}>
+                          {saving()
                             ? _(/* i18n */ { id: 'web.forms.App.141', message: '원장 확인 중…' })
-                            : pending
+                            : pending()
                               ? _(
                                   /* i18n */ {
                                     id: 'web.forms.App.142',
@@ -2356,39 +2472,39 @@ export function App() {
                       </div>
                     </form>
                   )}
-                  {screen === 'prices' && (
+                  {screen() === 'prices' && (
                     <>
                       <form
-                        className="app-filters app-price-filters"
+                        class="app-filters app-price-filters"
                         onSubmit={(event) => {
                           event.preventDefault();
-                          assetUnits.remember([commodity, quoteCommodity]);
+                          assetUnits.remember([commodity(), quoteCommodity()]);
                           prices.restart();
                         }}
                       >
                         <AssetUnitField
-                          customValues={assetUnits.values}
+                          customValues={assetUnits.values()}
                           onCommit={assetUnits.remember}
                           aria-describedby="price-asset-unit-help"
                           label={_(/* i18n */ { id: 'web.forms.App.144', message: '자산' })}
-                          value={commodity}
+                          value={commodity()}
                           placeholder={_(
                             /* i18n */ { id: 'web.forms.App.145', message: '예: USD, BTC' },
                           )}
                           onValueChange={setCommodity}
-                          onChange={(event) => setCommodity(event.target.value)}
+                          onInput={(event) => setCommodity(event.currentTarget.value)}
                         />
                         <AssetUnitField
-                          customValues={assetUnits.values}
+                          customValues={assetUnits.values()}
                           onCommit={assetUnits.remember}
                           aria-describedby="price-asset-unit-help"
                           label={_(/* i18n */ { id: 'web.forms.App.146', message: '기준 자산' })}
-                          value={quoteCommodity}
+                          value={quoteCommodity()}
                           placeholder={_(
                             /* i18n */ { id: 'web.forms.App.147', message: '예: KRW' },
                           )}
                           onValueChange={setQuoteCommodity}
-                          onChange={(event) => setQuoteCommodity(event.target.value)}
+                          onInput={(event) => setQuoteCommodity(event.currentTarget.value)}
                         />
                         <Button
                           variant="quiet"
@@ -2400,7 +2516,7 @@ export function App() {
                           {_(/* i18n */ { id: 'web.forms.App.148', message: '필터 지우기' })}
                         </Button>
                       </form>
-                      <p id="price-asset-unit-help" className="form-help asset-unit-help">
+                      <p id="price-asset-unit-help" class="form-help asset-unit-help">
                         {_(
                           /* i18n */ {
                             id: 'web.forms.App.149',
@@ -2410,23 +2526,25 @@ export function App() {
                         )}
                       </p>
                       <RemoteStatus {...prices} count={prices.rows?.length ?? 0} />
-                      {(prices.rows ?? []).map((price, i) => (
-                        <div className="price-row" key={`${price.date}-${price.commodity}-${i}`}>
-                          <span className="row-copy price-asset-copy">
-                            <strong>
-                              <AssetIdentity commodity={price.commodity} />
-                              <span className="muted"> / </span>
-                              <AssetIdentity commodity={price.quoteCommodity} />
-                            </strong>
-                            <span>
-                              {price.date} ·{' '}
-                              {price.source ??
-                                _(/* i18n */ { id: 'web.forms.App.150', message: '출처 미기록' })}
+                      <For each={prices.rows ?? []} keyed={false}>
+                        {(price) => (
+                          <div class="price-row">
+                            <span class="row-copy price-asset-copy">
+                              <strong>
+                                <AssetIdentity commodity={price().commodity} />
+                                <span class="muted"> / </span>
+                                <AssetIdentity commodity={price().quoteCommodity} />
+                              </strong>
+                              <span>
+                                {price().date} ·{' '}
+                                {price().source ??
+                                  _(/* i18n */ { id: 'web.forms.App.150', message: '출처 미기록' })}
+                              </span>
                             </span>
-                          </span>
-                          <Money value={price.rate} commodity={price.quoteCommodity} />
-                        </div>
-                      ))}
+                            <Money value={price().rate} commodity={price().quoteCommodity} />
+                          </div>
+                        )}
+                      </For>
                       {!prices.loading && !prices.error && !prices.rows?.length && (
                         <Empty
                           title={_(
@@ -2437,8 +2555,8 @@ export function App() {
                           )}
                         />
                       )}
-                      {moreButton(prices)}
-                      <p className="list-footnote">
+                      <MoreButton {...prices} />
+                      <p class="list-footnote">
                         {_(
                           /* i18n */ {
                             id: 'web.forms.App.152',
@@ -2450,11 +2568,11 @@ export function App() {
                     </>
                   )}
 
-                  <div id="books-module-content" />
+                  <div id="books-module-content" ref={setBooksTarget} />
                 </div>
               </section>
             )}
-            <footer className="app-footer">
+            <footer class="app-footer">
               <span>
                 {_(/* i18n */ { id: 'web.forms.App.153', message: 'hledger · 내 기록을 차분하게' })}
               </span>
@@ -2495,65 +2613,70 @@ function blankEntry(): Entry {
     tags: [],
   };
 }
-function PeriodBalances({
-  detail,
-  from,
-  to,
-  includeSubaccounts,
-}: {
+function PeriodBalances(props: {
   detail: AccountDetail;
   from: string;
   to: string;
   includeSubaccounts: boolean;
 }) {
   const { _ } = useLingui();
-  const zeroOpening = !from || from === '0001-01-01';
-  const amounts = new Map<string, { opening: string; movement: string }>();
-  for (const amount of detail.opening)
-    amounts.set(amount.commodity, { opening: zeroOpening ? '0' : amount.value, movement: '0' });
-  for (const amount of detail.movements) {
-    const current = amounts.get(amount.commodity) ?? { opening: '0', movement: '0' };
-    current.movement = amount.value;
-    amounts.set(amount.commodity, current);
-  }
+  const zeroOpening = () => !props.from || props.from === '0001-01-01';
+  const amounts = createMemo(() => {
+    const amounts = new Map<string, { opening: string; movement: string }>();
+    for (const amount of props.detail.opening)
+      amounts.set(amount.commodity, {
+        opening: zeroOpening() ? '0' : amount.value,
+        movement: '0',
+      });
+    for (const amount of props.detail.movements) {
+      const current = amounts.get(amount.commodity) ?? { opening: '0', movement: '0' };
+      amounts.set(amount.commodity, { ...current, movement: amount.value });
+    }
+    return Array.from(amounts, ([commodity, amount]) => ({ commodity, ...amount }));
+  });
   return (
     <section
-      className="app-period"
+      class="app-period"
       aria-label={_(/* i18n */ { id: 'web.forms.App.155', message: '항목 기간 잔액' })}
     >
-      <div className="app-period-title">
-        <strong>{detail.fullName}</strong>
+      <div class="app-period-title">
+        <strong>{props.detail.fullName}</strong>
         <span>
-          {from || _(/* i18n */ { id: 'web.forms.App.156', message: '원장 시작' })} ~{' '}
-          {to || _(/* i18n */ { id: 'web.forms.App.157', message: '전체 기간' })} ·{' '}
-          {includeSubaccounts
+          {props.from || _(/* i18n */ { id: 'web.forms.App.156', message: '원장 시작' })} ~{' '}
+          {props.to || _(/* i18n */ { id: 'web.forms.App.157', message: '전체 기간' })} ·{' '}
+          {props.includeSubaccounts
             ? _(/* i18n */ { id: 'web.forms.App.158', message: '하위 항목 포함' })
             : _(/* i18n */ { id: 'web.forms.App.159', message: '항목 자체' })}
           {_(/* i18n */ { id: 'web.forms.App.160', message: ' · 금액은 날짜·항목 범위 기준' })}
         </span>
       </div>
-      {[...amounts].map(([commodity, amount]) => (
-        <dl key={commodity}>
-          <div>
-            <dt>{_(/* i18n */ { id: 'web.forms.App.161', message: '기초' })}</dt>
-            <dd>
-              <Money commodity={commodity} value={amount.opening} />
-            </dd>
-          </div>
-          <div>
-            <dt>{_(/* i18n */ { id: 'web.forms.App.162', message: '기간 증감' })}</dt>
-            <dd>
-              <Money commodity={commodity} value={amount.movement} />
-            </dd>
-          </div>
-          <div>
-            <dt>{_(/* i18n */ { id: 'web.forms.App.163', message: '기말' })}</dt>
-            <dd>
-              <Money commodity={commodity} value={addDecimals(amount.opening, amount.movement)} />
-            </dd>
-          </div>
-        </dl>
-      ))}
+      <For each={amounts()} keyed={(amount) => amount.commodity}>
+        {(amount) => (
+          <dl>
+            <div>
+              <dt>{_(/* i18n */ { id: 'web.forms.App.161', message: '기초' })}</dt>
+              <dd>
+                <Money commodity={amount().commodity} value={amount().opening} />
+              </dd>
+            </div>
+            <div>
+              <dt>{_(/* i18n */ { id: 'web.forms.App.162', message: '기간 증감' })}</dt>
+              <dd>
+                <Money commodity={amount().commodity} value={amount().movement} />
+              </dd>
+            </div>
+            <div>
+              <dt>{_(/* i18n */ { id: 'web.forms.App.163', message: '기말' })}</dt>
+              <dd>
+                <Money
+                  commodity={amount().commodity}
+                  value={addDecimals(amount().opening, amount().movement)}
+                />
+              </dd>
+            </div>
+          </dl>
+        )}
+      </For>
     </section>
   );
 }

@@ -137,6 +137,15 @@ test.describe('reading', () => {
     await page.locator('.app-filters select').selectOption('account-자산:예금:생활비 통장');
     await expect(page.locator('.app-period')).toBeVisible();
     await expectView(page, 'account-period');
+    const end = await page.getByLabel('종료일').inputValue();
+    for (const date of ['2026-10-01', end]) {
+      await page.getByLabel('종료일').fill(date);
+      await expect.poll(() => api.sent('Accounts').at(-1)).toMatchObject({ asOf: date });
+      await expect(page.locator('.app-filters option')).toHaveCount(7);
+      await expect(page.locator('.app-filters select')).toHaveValue(
+        'account-자산:예금:생활비 통장',
+      );
+    }
     await page.getByRole('button', { name: '필터 지우기' }).click();
     await expect(page.locator('.app-period')).toHaveCount(0);
     await expect(page.locator('.app-filters select')).toHaveValue('');
