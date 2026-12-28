@@ -67,7 +67,11 @@
     "typescript": "5.9.3"
   },
   "resolutions": {
-    "node-gyp/tar": "^8.0.0"
+    "node-gyp/tar": "^8.0.0",
+    "rollipop/es-toolkit": "^1.53.1",
+    "rollipop/fastify": "^5.12.6",
+    "rollipop/ws": "^8.23.0",
+    "xcode/uuid": "^11.1.1"
   },
   "engines": {
     "node": "^22.19.0 || ^24.3.0 || >=26.0.0"
